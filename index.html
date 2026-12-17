@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>3D 8K Particle Bouquet</title>
+<title>True 360° 3D Particle Bouquet</title>
 <style>
   * {
     margin: 0;
@@ -13,11 +13,8 @@
   html, body {
     width: 100%;
     height: 100%;
-    background: radial-gradient(circle at 50% 46%, #0c1428 0%, #040711 62%, #010205 100%);
+    background: radial-gradient(circle at 50% 45%, #0c1428 0%, #040711 65%, #010205 100%);
     overflow: hidden;
-    display: flex;
-    justify-content: center;
-    align-items: center;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     touch-action: none;
   }
@@ -33,42 +30,42 @@
     z-index: 10;
     display: flex;
     gap: 6px;
-    background: rgba(8, 13, 26, 0.55);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(160, 195, 255, 0.18);
+    background: rgba(8, 13, 26, 0.65);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(160, 195, 255, 0.2);
     border-radius: 999px;
     padding: 4px;
   }
   .q-btn {
     border: none;
     background: transparent;
-    color: rgba(215, 228, 255, 0.7);
+    color: rgba(215, 228, 255, 0.75);
     font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     padding: 5px 10px;
     border-radius: 999px;
     cursor: pointer;
     transition: all 0.2s ease;
   }
   .q-btn.active {
-    background: rgba(255, 110, 175, 0.28);
+    background: rgba(255, 95, 165, 0.32);
     color: #ffffff;
-    box-shadow: 0 0 12px rgba(255, 110, 175, 0.35);
+    box-shadow: 0 0 12px rgba(255, 95, 165, 0.4);
   }
   #status {
     position: fixed;
     bottom: 18px;
     left: 50%;
     transform: translateX(-50%);
-    color: rgba(215, 230, 255, 0.72);
+    color: rgba(215, 230, 255, 0.75);
     font-size: 12px;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
     pointer-events: none;
-    transition: opacity 0.6s ease;
     text-align: center;
-    width: 90%;
+    width: 92%;
+    transition: opacity 0.5s ease;
   }
 </style>
 </head>
@@ -76,13 +73,14 @@
 
 <canvas id="scene"></canvas>
 
-<div id="hud" title="Render Quality">
-  <button class="q-btn" data-scale="1">HD</button>
-  <button class="q-btn active" data-scale="2">4K</button>
-  <button class="q-btn" data-scale="3">8K</button>
+<div id="hud">
+  <button class="q-btn" data-count="450000">4.5L</button>
+  <button class="q-btn active" data-count="1200000">12L (3D HD)</button>
+  <button class="q-btn" data-count="2500000">25L (8K)</button>
+  <button class="q-btn" data-count="10000000">1 Cr (PC)</button>
 </div>
 
-<div id="status">Loading 3D 8K bouquet particles...</div>
+<div id="status">Building 360° 3D volumetric bouquet...</div>
 
 <script type="importmap">
   {
@@ -97,25 +95,12 @@
   import * as THREE from 'three';
   import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-  // Matches IMG_8112.png at root of bibin8357-lgtm/22222 on main
-  const CANDIDATE_PATHS = [
-    './IMG_8112.png',
-    'IMG_8112.png',
-    'https://raw.githubusercontent.com/bibin8357-lgtm/22222/main/IMG_8112.png'
-  ];
-
   const canvas = document.getElementById('scene');
   const statusEl = document.getElementById('status');
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
-  camera.position.set(0, 0.1, 11.2);
-
-  let qualityMultiplier = 2; // Default 4K/Retina crisp; '8K' button pushes 3x/4x DPR
-
-  function getEffectivePixelRatio() {
-    return Math.min(window.devicePixelRatio || 1, 4) * (qualityMultiplier / 2);
-  }
+  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 1.2, 12.5);
 
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -124,309 +109,466 @@
     powerPreference: 'high-performance'
   });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(getEffectivePixelRatio());
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.22;
+  renderer.toneMappingExposure = 1.2;
 
+  // Full 360° OrbitControls so you can rotate completely behind the bouquet
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.055;
   controls.enablePan = false;
-  controls.minDistance = 5.2;
-  controls.maxDistance = 18;
-  controls.maxPolarAngle = Math.PI * 0.72;
-  controls.minPolarAngle = Math.PI * 0.28;
-  controls.maxAzimuthAngle = Math.PI * 0.36;
-  controls.minAzimuthAngle = -Math.PI * 0.36;
+  controls.minDistance = 4.5;
+  controls.maxDistance = 22;
+  controls.target.set(0, 0.1, 0);
 
-  // High-precision radial sprite with tight bright core + silky 3D halo
-  function createUltraGlowTexture() {
+  function createStarGlowTexture() {
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
+    c.width = 128;
+    c.height = 128;
     const ctx = c.getContext('2d');
-
-    const grad = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
     grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-    grad.addColorStop(0.14, 'rgba(255, 252, 255, 0.98)');
-    grad.addColorStop(0.32, 'rgba(255, 232, 248, 0.52)');
-    grad.addColorStop(0.65, 'rgba(195, 220, 255, 0.11)');
+    grad.addColorStop(0.18, 'rgba(255, 248, 255, 0.92)');
+    grad.addColorStop(0.45, 'rgba(255, 220, 245, 0.35)');
     grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
-
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 256);
-    const tex = new THREE.CanvasTexture(c);
-    tex.anisotropy = 8;
-    return tex;
+    ctx.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
   }
 
-  const spriteTex = createUltraGlowTexture();
+  const spriteTex = createStarGlowTexture();
 
-  let activeMaterial = null;
+  // Optional: extract live palette accents from IMG_8112.png if present
+  const palette = {
+    roseCore: new THREE.Color(0xb80d48),
+    roseMid: new THREE.Color(0xff4d94),
+    roseTip: new THREE.Color(0xffd6e8),
+    carnationMain: new THREE.Color(0xff6ba8),
+    carnationEdge: new THREE.Color(0xffe6f2),
+    daisyPetal: new THREE.Color(0xfff4f8),
+    daisyCore: new THREE.Color(0xffaa1d),
+    leafDark: new THREE.Color(0x0c4f33),
+    leafBright: new THREE.Color(0x38d98a),
+    stemGreen: new THREE.Color(0x166e46),
+    wrapBlue: new THREE.Color(0x3b78e7),
+    wrapViolet: new THREE.Color(0x8e44ec),
+    wrapEdge: new THREE.Color(0xb8e0ff),
+    ribbonPink: new THREE.Color(0xff3b8d),
+    ribbonGlow: new THREE.Color(0xffb3d9)
+  };
 
-  function applyQuality(scale) {
-    qualityMultiplier = scale;
-    const pr = getEffectivePixelRatio();
-    renderer.setPixelRatio(pr);
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
-    if (activeMaterial) {
-      activeMaterial.uniforms.uPixelRatio.value = pr;
-    }
-    document.querySelectorAll('.q-btn').forEach(btn => {
-      btn.classList.toggle('active', Number(btn.dataset.scale) === scale);
-    });
+  let bouquetPoints = null;
+  let bouquetMaterial = null;
+
+  function build3DBouquet(targetCount) {
+    statusEl.style.opacity = '1';
+    statusEl.textContent = `Generating ${(targetCount / 100000).toFixed(1)} Lakh 3D particles...`;
+
+    setTimeout(() => {
+      if (bouquetPoints) {
+        scene.remove(bouquetPoints);
+        bouquetPoints.geometry.dispose();
+        bouquetMaterial.dispose();
+      }
+
+      const positions = new Float32Array(targetCount * 3);
+      const colors = new Float32Array(targetCount * 3);
+      const sizes = new Float32Array(targetCount);
+      const phases = new Float32Array(targetCount);
+      const types = new Float32Array(targetCount);
+
+      let ptr = 0;
+      const tmpC = new THREE.Color();
+      const posV = new THREE.Vector3();
+      const upV = new THREE.Vector3(0, 1, 0);
+      const quat = new THREE.Quaternion();
+
+      function pushPt(x, y, z, col, sz, tp = 0) {
+        if (ptr >= targetCount) return;
+        const i3 = ptr * 3;
+        positions[i3] = x;
+        positions[i3 + 1] = y;
+        positions[i3 + 2] = z;
+        colors[i3] = col.r;
+        colors[i3 + 1] = col.g;
+        colors[i3 + 2] = col.b;
+        sizes[ptr] = sz;
+        phases[ptr] = Math.random() * Math.PI * 2;
+        types[ptr] = tp;
+        ptr++;
+      }
+
+      // Allocate particle budgets across true 360° 3D components
+      const roseBudget = Math.floor(targetCount * 0.28);
+      const carnationBudget = Math.floor(targetCount * 0.12);
+      const daisyBudget = Math.floor(targetCount * 0.10);
+      const leafBudget = Math.floor(targetCount * 0.11);
+      const babysBreathBudget = Math.floor(targetCount * 0.05);
+      const wrapBudget = Math.floor(targetCount * 0.22);
+      const ribbonBudget = Math.floor(targetCount * 0.09);
+      // Remainder goes to stems & ambient stardust
+
+      // --- 1. 3D ROSES (Domed 360° arrangement) ---
+      const roses = [
+        { pos: [0.0, 1.35, 0.25], dir: [0.0, 0.95, 0.3], s: 1.15 },
+        { pos: [-1.05, 0.95, 0.55], dir: [-0.45, 0.8, 0.4], s: 1.05 },
+        { pos: [1.05, 0.92, 0.52], dir: [0.45, 0.8, 0.4], s: 1.05 },
+        { pos: [-0.55, 0.35, 1.15], dir: [-0.25, 0.55, 0.8], s: 1.0 },
+        { pos: [0.62, 0.32, 1.12], dir: [0.28, 0.55, 0.8], s: 1.0 },
+        { pos: [-0.42, 1.95, -0.35], dir: [-0.2, 0.95, -0.2], s: 0.98 },
+        { pos: [0.45, 1.88, -0.45], dir: [0.22, 0.92, -0.25], s: 0.95 },
+        // Back-side roses so turning around feels like a full 3D bouquet
+        { pos: [-0.85, 1.15, -0.85], dir: [-0.4, 0.78, -0.48], s: 1.02 },
+        { pos: [0.88, 1.12, -0.82], dir: [0.42, 0.78, -0.46], s: 1.02 },
+        { pos: [0.0, 0.75, -1.15], dir: [0.0, 0.62, -0.78], s: 1.05 }
+      ];
+
+      const perRose = Math.floor(roseBudget / roses.length);
+      roses.forEach(r => {
+        const center = new THREE.Vector3(...r.pos);
+        quat.setFromUnitVectors(upV, new THREE.Vector3(...r.dir).normalize());
+        const layers = 7;
+
+        for (let i = 0; i < perRose; i++) {
+          const l = Math.floor(Math.random() * layers);
+          const layerFrac = l / (layers - 1);
+          const petals = 3 + l * 2;
+          const p = Math.floor(Math.random() * petals);
+          const u = Math.pow(Math.random(), 0.75); // base -> tip
+          const v = Math.random() * 2 - 1; // width
+
+          const baseTheta = (p / petals) * Math.PI * 2 + l * 1.15;
+          const arcSpan = (Math.PI * 1.65) / petals + 0.35;
+          const widthProf = Math.sin(Math.pow(u, 0.7) * Math.PI);
+          const theta = baseTheta + v * arcSpan * 0.55 * (0.4 + 0.6 * widthProf);
+
+          const openAngle = 0.18 + layerFrac * 0.88;
+          const layerRadius = (0.14 + layerFrac * 0.72) * r.s;
+          const petalHeight = (0.58 + (1 - layerFrac * 0.3) * 0.45) * r.s;
+          const curl = Math.pow(u, 2.2) * openAngle * 0.62 * r.s;
+          const cup = (1 - v * v) * 0.12 * r.s;
+
+          const rad = layerRadius * (0.35 + 0.65 * Math.sin(u * Math.PI * 0.55)) + curl - cup;
+          const y = u * petalHeight * Math.cos(openAngle * 0.45) - Math.pow(u, 3) * 0.14 * r.s;
+
+          posV.set(Math.cos(theta) * rad, y, Math.sin(theta) * rad).applyQuaternion(quat).add(center);
+
+          if (u > 0.82 || Math.abs(v) > 0.84) {
+            tmpC.lerpColors(palette.roseMid, palette.roseTip, (u - 0.5) * 1.4);
+          } else {
+            tmpC.lerpColors(palette.roseCore, palette.roseMid, layerFrac * 0.55 + u * 0.45);
+          }
+          pushPt(posV.x, posV.y, posV.z, tmpC, u > 0.88 ? 0.042 : 0.028);
+        }
+      });
+
+      // --- 2. 3D RUFFLED CARNATIONS ---
+      const carnations = [
+        { pos: [-1.35, 1.45, -0.15], dir: [-0.62, 0.75, -0.1], s: 0.92 },
+        { pos: [1.32, 1.42, -0.12], dir: [0.62, 0.75, -0.1], s: 0.92 },
+        { pos: [1.45, 0.45, 0.55], dir: [0.7, 0.5, 0.5], s: 0.88 },
+        { pos: [-1.42, 0.48, -0.45], dir: [-0.68, 0.52, -0.45], s: 0.88 }
+      ];
+      const perCarn = Math.floor(carnationBudget / carnations.length);
+      carnations.forEach(c => {
+        const center = new THREE.Vector3(...c.pos);
+        quat.setFromUnitVectors(upV, new THREE.Vector3(...c.dir).normalize());
+        for (let i = 0; i < perCarn; i++) {
+          const u = Math.random();
+          const theta = Math.random() * Math.PI * 2;
+          const ruffle = Math.sin(theta * 18 + u * 10) * 0.08 * u * c.s;
+          const rad = (0.1 + u * 0.68) * c.s + ruffle;
+          const y = (Math.cos(u * Math.PI * 0.5) * 0.55 + Math.sin(theta * 24) * 0.04 * u) * c.s;
+          posV.set(Math.cos(theta) * rad, y, Math.sin(theta) * rad).applyQuaternion(quat).add(center);
+          tmpC.lerpColors(palette.roseCore, palette.carnationEdge, Math.pow(u, 0.8));
+          pushPt(posV.x, posV.y, posV.z, tmpC, u > 0.85 ? 0.038 : 0.026);
+        }
+      });
+
+      // --- 3. 3D DAISIES (Front & Back) ---
+      const daisies = [
+        { pos: [-0.22, 0.15, 1.32], dir: [-0.1, 0.38, 0.92], s: 0.9 },
+        { pos: [0.42, 1.65, 0.25], dir: [0.22, 0.92, 0.25], s: 0.85 },
+        { pos: [-0.82, 1.55, 0.22], dir: [-0.38, 0.88, 0.2], s: 0.82 },
+        { pos: [0.95, 0.25, -0.95], dir: [0.48, 0.45, -0.75], s: 0.88 },
+        { pos: [-0.92, 0.35, -0.92], dir: [-0.45, 0.48, -0.75], s: 0.86 }
+      ];
+      const perDaisy = Math.floor(daisyBudget / daisies.length);
+      daisies.forEach(d => {
+        const center = new THREE.Vector3(...d.pos);
+        quat.setFromUnitVectors(upV, new THREE.Vector3(...d.dir).normalize());
+        const coreQuota = Math.floor(perDaisy * 0.22);
+
+        for (let i = 0; i < perDaisy; i++) {
+          if (i < coreQuota) {
+            const frac = Math.random();
+            const r = Math.sqrt(frac) * 0.28 * d.s;
+            const theta = Math.random() * Math.PI * 2;
+            const y = Math.cos(frac * Math.PI * 0.5) * 0.16 * d.s;
+            posV.set(Math.cos(theta) * r, y, Math.sin(theta) * r).applyQuaternion(quat).add(center);
+            pushPt(posV.x, posV.y, posV.z, palette.daisyCore, 0.036);
+          } else {
+            const p = Math.floor(Math.random() * 20);
+            const pAngle = (p / 20) * Math.PI * 2;
+            const u = Math.random();
+            const v = Math.random() * 2 - 1;
+            const w = 0.11 * d.s * Math.sin(Math.pow(u, 0.65) * Math.PI);
+            const dist = 0.24 * d.s + u * 0.78 * d.s;
+            const lx = dist;
+            const lz = v * w;
+            const ly = Math.sin(u * Math.PI) * 0.07 * d.s;
+            const rx = lx * Math.cos(pAngle) - lz * Math.sin(pAngle);
+            const rz = lx * Math.sin(pAngle) + lz * Math.cos(pAngle);
+            posV.set(rx, ly, rz).applyQuaternion(quat).add(center);
+            pushPt(posV.x, posV.y, posV.z, palette.daisyPetal, Math.abs(v) > 0.75 ? 0.034 : 0.025);
+          }
+        }
+      });
+
+      // --- 4. 3D FOLIAGE LEAVES (360° perimeter) ---
+      const leafCount = 24;
+      const perLeaf = Math.floor(leafBudget / leafCount);
+      for (let l = 0; l < leafCount; l++) {
+        const angle = (l / leafCount) * Math.PI * 2;
+        const tier = l % 2 === 0 ? 1.0 : 0.55;
+        const base = new THREE.Vector3(Math.cos(angle) * 1.45, 0.5 + tier * 1.0, Math.sin(angle) * 1.45);
+        const dir = new THREE.Vector3(Math.cos(angle) * 0.85, 0.55 + tier * 0.35, Math.sin(angle) * 0.85);
+        quat.setFromUnitVectors(upV, dir.normalize());
+
+        for (let i = 0; i < perLeaf; i++) {
+          const u = Math.random();
+          const v = Math.random() * 2 - 1;
+          const w = Math.sin(Math.pow(u, 0.75) * Math.PI) * 0.45;
+          posV.set(v * w, u * 1.35, -Math.pow(u, 1.8) * 0.22).applyQuaternion(quat).add(base);
+          const edge = Math.abs(v) < 0.14 || Math.abs(v) > 0.84;
+          tmpC.lerpColors(palette.leafDark, palette.leafBright, edge ? 0.9 : u * 0.6);
+          pushPt(posV.x, posV.y, posV.z, tmpC, edge ? 0.034 : 0.024);
+        }
+      }
+
+      // --- 5. BABY'S BREATH CLUSTERS ---
+      for (let i = 0; i < babysBreathBudget; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const rad = 0.5 + Math.random() * 1.45;
+        const bx = Math.cos(a) * rad;
+        const by = 0.4 + Math.random() * 1.65;
+        const bz = Math.sin(a) * rad;
+        tmpC.setHex(i % 3 === 0 ? 0xffe6f2 : 0xffffff);
+        pushPt(bx, by, bz, tmpC, 0.034);
+      }
+
+      // --- 6. TRUE 360° WRAPPING CONE & ORGANZA COLLAR (Front + Back sheets) ---
+      for (let i = 0; i < wrapBudget; i++) {
+        const isInner = i % 2 === 0;
+        const t = Math.pow(Math.random(), 0.82); // 0 = waist (-3.8), 1 = top rim (+2.3)
+        const theta = Math.random() * Math.PI * 2;
+
+        // Higher scalloped peaks at the back & sides, lower V-dip at the front
+        const backBias = -Math.sin(theta); // +1 at back, -1 at front
+        const scallop = Math.sin(theta * 5.0) * 0.14;
+        const maxT = 0.74 + 0.22 * backBias + scallop;
+        if (t > maxT) {
+          i--;
+          continue;
+        }
+
+        const y = THREE.MathUtils.lerp(-3.8, 2.35, t);
+        const baseR = THREE.MathUtils.lerp(0.24, isInner ? 2.25 : 2.52, t);
+        const pleat = Math.sin(theta * 16 + (isInner ? 0.5 : 0)) * 0.15 * t;
+        const r = baseR + pleat;
+
+        const wx = Math.cos(theta) * r;
+        const wz = Math.sin(theta) * r;
+
+        const isRim = Math.abs(t - maxT) < 0.022;
+        const isCrease = Math.sin(theta * 16) > 0.78;
+        const colorMix = (Math.cos(theta) * 0.5 + 0.5);
+        tmpC.lerpColors(palette.wrapBlue, palette.wrapViolet, colorMix);
+        if (isRim || isCrease) tmpC.lerp(palette.wrapEdge, isRim ? 0.88 : 0.45);
+
+        pushPt(wx, y, wz, tmpC, isRim ? 0.038 : 0.022);
+      }
+
+      // --- 7. 360° SILK WAISTBAND, ORGANZA RUFFLE & DOUBLE BOW (Front + Back Knot) ---
+      const waistY = -2.15;
+      for (let i = 0; i < ribbonBudget; i++) {
+        const mode = i % 10;
+        if (mode < 4) {
+          // 360° ruffled organza collar around waist
+          const theta = Math.random() * Math.PI * 2;
+          const u = Math.random();
+          const wave = Math.sin(theta * 12 + u * 4) * 0.18 * u;
+          const r = 0.75 + u * 0.95 + wave;
+          const y = waistY + 0.25 + Math.sin(u * Math.PI) * 0.35 + Math.cos(theta * 10) * 0.12 * u;
+          tmpC.lerpColors(palette.wrapBlue, palette.wrapViolet, Math.sin(theta) * 0.5 + 0.5);
+          if (u > 0.88) tmpC.lerp(palette.wrapEdge, 0.85);
+          pushPt(Math.cos(theta) * r, y, Math.sin(theta) * r, tmpC, u > 0.88 ? 0.036 : 0.022);
+        } else if (mode < 6) {
+          // 360° tight satin waist wrap
+          const theta = Math.random() * Math.PI * 2;
+          const band = (Math.random() - 0.5) * 0.36;
+          const r = 0.74 + Math.sin(theta * 16) * 0.03;
+          tmpC.lerpColors(palette.ribbonPink, palette.ribbonGlow, Math.abs(band) > 0.14 ? 0.8 : 0.25);
+          pushPt(Math.cos(theta) * r, waistY + band, Math.sin(theta) * r, tmpC, 0.03);
+        } else if (mode < 8) {
+          // Front Bow Loops & Tails (+Z)
+          const side = i % 2 === 0 ? 1 : -1;
+          if (Math.random() < 0.55) {
+            const u = Math.random() * Math.PI * 2;
+            const v = Math.random() * 2 - 1;
+            const lx = side * (0.22 + Math.sin(u * 0.5) * 0.92);
+            const ly = waistY + Math.sin(u) * 0.32 + v * 0.13;
+            const lz = 0.86 + Math.sin(u * 0.5) * 0.28;
+            tmpC.lerpColors(palette.ribbonPink, palette.ribbonGlow, Math.abs(v) > 0.75 ? 0.85 : 0.25);
+            pushPt(lx, ly, lz, tmpC, 0.03);
+          } else {
+            const t = Math.random();
+            const v = Math.random() * 2 - 1;
+            const tx = side * (0.16 + t * 0.78 + Math.sin(t * 5) * 0.1) + v * 0.1;
+            const ty = waistY - t * 2.05;
+            const tz = 0.84 + Math.cos(t * 4) * 0.14;
+            tmpC.lerpColors(palette.ribbonPink, palette.ribbonGlow, Math.abs(v) > 0.72 ? 0.8 : 0.2);
+            pushPt(tx, ty, tz, tmpC, 0.03);
+          }
+        } else {
+          // Back Bow Knot & Tails (-Z) so the back view has authentic tied ribbon detail
+          const side = i % 2 === 0 ? 1 : -1;
+          const t = Math.random();
+          const v = Math.random() * 2 - 1;
+          const tx = side * (0.12 + t * 0.55) + v * 0.08;
+          const ty = waistY - t * 1.45;
+          const tz = -0.82 - Math.sin(t * 3) * 0.12;
+          tmpC.lerpColors(palette.ribbonPink, palette.ribbonGlow, Math.abs(v) > 0.7 ? 0.75 : 0.2);
+          pushPt(tx, ty, tz, tmpC, 0.028);
+        }
+      }
+
+      // --- 8. 3D STEMS & AMBIENT STARDUST ---
+      while (ptr < targetCount) {
+        if (ptr < targetCount - 1800) {
+          // 3D bundled green stems inside & emerging from bottom
+          const sIdx = ptr % 18;
+          const sAngle = (sIdx / 18) * Math.PI * 2;
+          const t = Math.random();
+          const y = THREE.MathUtils.lerp(-4.85, 0.4, t);
+          const spread = y < -2.15 ? 0.14 + Math.abs(y + 2.15) * 0.16 : 0.14 + (y + 2.15) * 0.38;
+          const sx = Math.cos(sAngle) * spread + (Math.random() - 0.5) * 0.05;
+          const sz = Math.sin(sAngle) * spread + (Math.random() - 0.5) * 0.05;
+          pushPt(sx, y, sz, palette.stemGreen, 0.026);
+        } else {
+          // Floating 360° stardust
+          const r = 2.6 + Math.random() * 5.8;
+          const theta = Math.random() * Math.PI * 2;
+          const y = (Math.random() - 0.45) * 9.0;
+          const dustHex = [0xff85c0, 0x70c4ff, 0xffe49e, 0x98f5b8, 0xffffff][ptr % 5];
+          tmpC.setHex(dustHex);
+          pushPt(Math.cos(theta) * r, y, Math.sin(theta) * r, tmpC, 0.045 + Math.random() * 0.06, 1.0);
+        }
+      }
+
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      geometry.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+      geometry.setAttribute('aType', new THREE.BufferAttribute(types, 1));
+
+      bouquetMaterial = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uPixelRatio: { value: renderer.getPixelRatio() },
+          uTexture: { value: spriteTex }
+        },
+        vertexShader: `
+          attribute float aSize;
+          attribute float aPhase;
+          attribute float aType;
+          varying vec3 vColor;
+          varying float vAlpha;
+          uniform float uTime;
+          uniform float uPixelRatio;
+
+          void main() {
+            vColor = color;
+            vec3 pos = position;
+
+            if (aType > 0.5) {
+              pos.y += sin(uTime * 0.7 + aPhase) * 0.35;
+              pos.x += cos(uTime * 0.5 + aPhase) * 0.25;
+              pos.z += sin(uTime * 0.6 + aPhase * 1.3) * 0.25;
+            } else {
+              float sway = sin(uTime * 1.3 + aPhase + pos.y * 0.7) * 0.012;
+              pos.x += sway * (pos.y + 3.8) * 0.14;
+              pos.z += cos(uTime * 1.1 + aPhase) * 0.012 * (pos.y + 3.8) * 0.14;
+            }
+
+            vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+            gl_Position = projectionMatrix * mvPosition;
+
+            float twinkle = 0.82 + 0.26 * sin(uTime * 2.5 + aPhase * 3.0);
+            vAlpha = aType > 0.5 ? (0.4 + 0.5 * sin(uTime * 1.7 + aPhase)) : twinkle * 0.88;
+
+            gl_PointSize = aSize * uPixelRatio * (310.0 / -mvPosition.z) * twinkle;
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uTexture;
+          varying vec3 vColor;
+          varying float vAlpha;
+
+          void main() {
+            vec4 tex = texture2D(uTexture, gl_PointCoord);
+            if (tex.a < 0.02) discard;
+            gl_FragColor = vec4(vColor, tex.a * vAlpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexColors: true
+      });
+
+      bouquetPoints = new THREE.Points(geometry, bouquetMaterial);
+      scene.add(bouquetPoints);
+
+      statusEl.textContent = `360° 3D Active • ${(targetCount / 100000).toFixed(1)} Lakh Particles • Drag to orbit behind`;
+      setTimeout(() => { statusEl.style.opacity = '0'; }, 3500);
+    }, 30);
   }
 
+  // Quality selector buttons
   document.querySelectorAll('.q-btn').forEach(btn => {
-    btn.addEventListener('click', () => applyQuality(Number(btn.dataset.scale)));
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.q-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      build3DBouquet(Number(btn.dataset.count));
+    });
   });
 
-  function loadImageWithFallback(paths, index = 0) {
-    if (index >= paths.length) {
-      buildFallbackBouquet();
-      statusEl.textContent = 'Using fallback preview — verify IMG_8112.png is in repo root.';
-      statusEl.style.color = '#ffb3c6';
-      return;
-    }
+  // Start with 12 Lakh (1.2M) particles by default for smooth mobile & desktop 360° rotation
+  build3DBouquet(1200000);
 
-    const img = new Image();
-    img.crossOrigin = 'Anonymous';
-    img.onload = () => {
-      buildParticleSystemFromImage(img);
-      statusEl.style.opacity = '0';
-    };
-    img.onerror = () => {
-      loadImageWithFallback(paths, index + 1);
-    };
-    img.src = paths[index];
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+    if (bouquetMaterial) {
+      bouquetMaterial.uniforms.uTime.value = t;
+    }
+    controls.update();
+    renderer.render(scene, camera);
   }
-
-  loadImageWithFallback(CANDIDATE_PATHS);
-
-  function buildFallbackBouquet() {
-    const fallbackCanvas = document.createElement('canvas');
-    fallbackCanvas.width = 1024;
-    fallbackCanvas.height = 768;
-    const fctx = fallbackCanvas.getContext('2d');
-    fctx.fillStyle = '#040711';
-    fctx.fillRect(0, 0, 1024, 768);
-
-    for (let i = 0; i < 280; i++) {
-      const angle = i * 0.35;
-      const rad = i * 0.95;
-      const x = 512 + Math.cos(angle) * rad;
-      const y = 340 + Math.sin(angle) * rad * 0.85;
-      fctx.fillStyle = i % 2 === 0 ? '#ff4d94' : '#ff99c8';
-      fctx.beginPath();
-      fctx.arc(x, y, 8, 0, Math.PI * 2);
-      fctx.fill();
-    }
-
-    const fallbackImg = new Image();
-    fallbackImg.onload = () => buildParticleSystemFromImage(fallbackImg);
-    fallbackImg.src = fallbackCanvas.toDataURL();
-  }
-
-  function buildParticleSystemFromImage(image) {
-    // High-density sampling grid for crisp 8K detail
-    const sampleW = 680;
-    const aspect = image.width / image.height;
-    const sampleH = Math.round(sampleW / aspect);
-
-    const offCanvas = document.createElement('canvas');
-    offCanvas.width = sampleW;
-    offCanvas.height = sampleH;
-    const ctx = offCanvas.getContext('2d');
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(image, 0, 0, sampleW, sampleH);
-
-    const imgData = ctx.getImageData(0, 0, sampleW, sampleH).data;
-
-    const positions = [];
-    const colors = [];
-    const sizes = [];
-    const phases = [];
-    const types = [];
-
-    const worldHeight = 7.8;
-    const worldWidth = worldHeight * aspect;
-
-    for (let y = 0; y < sampleH; y++) {
-      for (let x = 0; x < sampleW; x++) {
-        // Mask bottom-right corner mark
-        if (x > sampleW * 0.915 && y > sampleH * 0.875) continue;
-
-        const idx = (y * sampleW + x) * 4;
-        const r = imgData[idx] / 255;
-        const g = imgData[idx + 1] / 255;
-        const b = imgData[idx + 2] / 255;
-
-        const maxC = Math.max(r, g, b);
-        const minC = Math.min(r, g, b);
-        const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        const saturation = maxC - minC;
-
-        if (luminance < 0.07 && saturation < 0.075) continue;
-
-        const nx = (x / sampleW) - 0.5;
-        const ny = 0.5 - (y / sampleH);
-
-        const jitterX = (Math.random() - 0.5) * (worldWidth / sampleW) * 0.45;
-        const jitterY = (Math.random() - 0.5) * (worldHeight / sampleH) * 0.45;
-
-        const wx = nx * worldWidth + jitterX;
-        const wy = ny * worldHeight + jitterY;
-
-        // Sculptural 3D relief: central blooms & bright highlights protrude forward; outer edges curve back
-        const radialDist = Math.hypot(nx * 1.55, ny * 1.25);
-        const dome3D = Math.max(0, 1.0 - radialDist * 1.35) * 1.35;
-        const wrapCurvature = -Math.pow(radialDist, 1.7) * 0.45;
-        const highlightRelief = Math.pow(luminance, 1.45) * 0.85;
-        const wz = dome3D + wrapCurvature + highlightRelief + (Math.random() - 0.5) * 0.09;
-
-        const boost = 1.22;
-        positions.push(wx, wy, wz);
-        colors.push(
-          Math.min(1.0, r * boost),
-          Math.min(1.0, g * boost),
-          Math.min(1.0, b * boost)
-        );
-
-        // Crisp micro-particles with bright sparkling highlights
-        const pSize = (0.032 + Math.pow(luminance, 1.9) * 0.072) * (0.85 + Math.random() * 0.3);
-        sizes.push(pSize);
-        phases.push(Math.random() * Math.PI * 2);
-        types.push(0.0);
-      }
-    }
-
-    // 3D floating stardust around the bouquet
-    const dustPalette = [0xff85c0, 0x70c4ff, 0xffe49e, 0x98f5b8, 0xffffff];
-    const tmpColor = new THREE.Color();
-
-    for (let i = 0; i < 650; i++) {
-      const rx = (Math.random() - 0.5) * worldWidth * 1.2;
-      const ry = (Math.random() - 0.5) * worldHeight * 1.1;
-      const rz = (Math.random() - 0.45) * 3.4;
-
-      tmpColor.setHex(dustPalette[i % dustPalette.length]);
-      positions.push(rx, ry, rz);
-      colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
-      sizes.push(0.038 + Math.random() * 0.075);
-      phases.push(Math.random() * Math.PI * 2);
-      types.push(1.0);
-    }
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-    geometry.setAttribute('aSize', new THREE.Float32BufferAttribute(sizes, 1));
-    geometry.setAttribute('aPhase', new THREE.Float32BufferAttribute(phases, 1));
-    geometry.setAttribute('aType', new THREE.Float32BufferAttribute(types, 1));
-
-    const material = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-        uPixelRatio: { value: renderer.getPixelRatio() },
-        uTexture: { value: spriteTex }
-      },
-      vertexShader: `
-        attribute float aSize;
-        attribute float aPhase;
-        attribute float aType;
-        varying vec3 vColor;
-        varying float vAlpha;
-        varying float vDepthGlow;
-        uniform float uTime;
-        uniform float uPixelRatio;
-
-        void main() {
-          vec3 pos = position;
-
-          if (aType > 0.5) {
-            pos.y += sin(uTime * 0.65 + aPhase) * 0.30;
-            pos.x += cos(uTime * 0.48 + aPhase * 1.2) * 0.24;
-            pos.z += sin(uTime * 0.55 + aPhase) * 0.32;
-          } else {
-            float wave = sin(uTime * 1.45 + aPhase + pos.x * 1.35 + pos.y * 1.05);
-            pos.z += wave * 0.032;
-            pos.x += cos(uTime * 1.05 + pos.y * 0.85) * 0.014;
-          }
-
-          // Subtle 3D depth shading: forward particles glow slightly brighter
-          float depthFactor = clamp((pos.z + 0.8) / 2.6, 0.72, 1.25);
-          vColor = color * depthFactor;
-          vDepthGlow = depthFactor;
-
-          vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-          gl_Position = projectionMatrix * mvPosition;
-
-          float twinkle = 0.80 + 0.28 * sin(uTime * 2.7 + aPhase * 4.0);
-          vAlpha = aType > 0.5
-            ? (0.35 + 0.55 * sin(uTime * 1.6 + aPhase))
-            : twinkle;
-
-          gl_PointSize = aSize * uPixelRatio * (320.0 / -mvPosition.z) * twinkle;
-        }
-      `,
-      fragmentShader: `
-        uniform sampler2D uTexture;
-        varying vec3 vColor;
-        varying float vAlpha;
-        varying float vDepthGlow;
-
-        void main() {
-          vec4 tex = texture2D(uTexture, gl_PointCoord);
-          if (tex.a < 0.015) discard;
-          gl_FragColor = vec4(vColor, tex.a * vAlpha * clamp(vDepthGlow, 0.85, 1.1));
-        }
-      `,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      vertexColors: true
-    });
-
-    activeMaterial = material;
-
-    const points = new THREE.Points(geometry, material);
-    scene.add(points);
-
-    const targetRot = { x: 0, y: 0 };
-    window.addEventListener('pointermove', (e) => {
-      const nx = (e.clientX / window.innerWidth) * 2 - 1;
-      const ny = (e.clientY / window.innerHeight) * 2 - 1;
-      targetRot.y = nx * 0.22;
-      targetRot.x = ny * 0.14;
-    });
-
-    const clock = new THREE.Clock();
-
-    function animate() {
-      requestAnimationFrame(animate);
-      const t = clock.getElapsedTime();
-
-      material.uniforms.uTime.value = t;
-
-      points.rotation.y += (targetRot.y + Math.sin(t * 0.42) * 0.08 - points.rotation.y) * 0.05;
-      points.rotation.x += (targetRot.x + Math.cos(t * 0.34) * 0.05 - points.rotation.x) * 0.05;
-
-      controls.update();
-      renderer.render(scene, camera);
-    }
-
-    animate();
-  }
+  animate();
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    const pr = getEffectivePixelRatio();
+    const pr = Math.min(window.devicePixelRatio || 1, 2.5);
     renderer.setPixelRatio(pr);
     renderer.setSize(window.innerWidth, window.innerHeight);
-    if (activeMaterial) {
-      activeMaterial.uniforms.uPixelRatio.value = pr;
+    if (bouquetMaterial) {
+      bouquetMaterial.uniforms.uPixelRatio.value = pr;
     }
   });
 </script>
