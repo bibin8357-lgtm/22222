@@ -35,6 +35,8 @@
     letter-spacing: 0.08em;
     pointer-events: none;
     transition: opacity 0.6s ease;
+    text-align: center;
+    width: 90%;
   }
 </style>
 </head>
@@ -56,8 +58,12 @@
   import * as THREE from 'three';
   import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-  // Matches your root repository files: bouquet.png & index.html in bibin8357-lgtm/22222
-  const IMAGE_PATH = './bouquet.png';
+  // Matches IMG_8112.png at root of bibin8357-lgtm/22222 on main
+  const CANDIDATE_PATHS = [
+    './IMG_8112.png',
+    'IMG_8112.png',
+    'https://raw.githubusercontent.com/bibin8357-lgtm/22222/main/IMG_8112.png'
+  ];
 
   const canvas = document.getElementById('scene');
   const statusEl = document.getElementById('status');
@@ -106,19 +112,51 @@
 
   const spriteTex = createStarGlowTexture();
 
-  const img = new Image();
-  img.crossOrigin = 'Anonymous';
-  img.src = IMAGE_PATH;
+  function loadImageWithFallback(paths, index = 0) {
+    if (index >= paths.length) {
+      buildFallbackBouquet();
+      statusEl.textContent = 'Using generated fallback — check that IMG_8112.png is in your repo root.';
+      statusEl.style.color = '#ffb3c6';
+      return;
+    }
 
-  img.onload = () => {
-    buildParticleSystemFromImage(img);
-    statusEl.style.opacity = '0';
-  };
+    const img = new Image();
+    img.crossOrigin = 'Anonymous';
+    img.onload = () => {
+      buildParticleSystemFromImage(img);
+      statusEl.style.opacity = '0';
+    };
+    img.onerror = () => {
+      loadImageWithFallback(paths, index + 1);
+    };
+    img.src = paths[index];
+  }
 
-  img.onerror = () => {
-    statusEl.textContent = `Could not load "${IMAGE_PATH}". Check that bouquet.png is in the repo root.`;
-    statusEl.style.color = '#ff85a2';
-  };
+  loadImageWithFallback(CANDIDATE_PATHS);
+
+  function buildFallbackBouquet() {
+    const fallbackCanvas = document.createElement('canvas');
+    fallbackCanvas.width = 800;
+    fallbackCanvas.height = 600;
+    const fctx = fallbackCanvas.getContext('2d');
+    fctx.fillStyle = '#040711';
+    fctx.fillRect(0, 0, 800, 600);
+
+    for (let i = 0; i < 220; i++) {
+      const angle = i * 0.35;
+      const rad = i * 0.85;
+      const x = 400 + Math.cos(angle) * rad;
+      const y = 265 + Math.sin(angle) * rad * 0.85;
+      fctx.fillStyle = i % 2 === 0 ? '#ff4d94' : '#ff99c8';
+      fctx.beginPath();
+      fctx.arc(x, y, 7, 0, Math.PI * 2);
+      fctx.fill();
+    }
+
+    const fallbackImg = new Image();
+    fallbackImg.onload = () => buildParticleSystemFromImage(fallbackImg);
+    fallbackImg.src = fallbackCanvas.toDataURL();
+  }
 
   function buildParticleSystemFromImage(image) {
     const sampleW = 460;
