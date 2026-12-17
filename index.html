@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>3D Glowing Particle Bouquet</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>3D 8K Particle Bouquet</title>
 <style>
   * {
     margin: 0;
@@ -13,24 +13,56 @@
   html, body {
     width: 100%;
     height: 100%;
-    background: radial-gradient(circle at 50% 48%, #0a1020 0%, #03060d 65%, #010205 100%);
+    background: radial-gradient(circle at 50% 46%, #0c1428 0%, #040711 62%, #010205 100%);
     overflow: hidden;
     display: flex;
     justify-content: center;
     align-items: center;
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    touch-action: none;
   }
   canvas {
     display: block;
     width: 100%;
     height: 100%;
   }
+  #hud {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 10;
+    display: flex;
+    gap: 6px;
+    background: rgba(8, 13, 26, 0.55);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(160, 195, 255, 0.18);
+    border-radius: 999px;
+    padding: 4px;
+  }
+  .q-btn {
+    border: none;
+    background: transparent;
+    color: rgba(215, 228, 255, 0.7);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .q-btn.active {
+    background: rgba(255, 110, 175, 0.28);
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(255, 110, 175, 0.35);
+  }
   #status {
     position: fixed;
     bottom: 18px;
     left: 50%;
     transform: translateX(-50%);
-    color: rgba(210, 225, 255, 0.65);
+    color: rgba(215, 230, 255, 0.72);
     font-size: 12px;
     letter-spacing: 0.08em;
     pointer-events: none;
@@ -43,7 +75,14 @@
 <body>
 
 <canvas id="scene"></canvas>
-<div id="status">Loading bouquet particles...</div>
+
+<div id="hud" title="Render Quality">
+  <button class="q-btn" data-scale="1">HD</button>
+  <button class="q-btn active" data-scale="2">4K</button>
+  <button class="q-btn" data-scale="3">8K</button>
+</div>
+
+<div id="status">Loading 3D 8K bouquet particles...</div>
 
 <script type="importmap">
   {
@@ -69,8 +108,14 @@
   const statusEl = document.getElementById('status');
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
-  camera.position.set(0, 0, 11.5);
+  const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 0.1, 11.2);
+
+  let qualityMultiplier = 2; // Default 4K/Retina crisp; '8K' button pushes 3x/4x DPR
+
+  function getEffectivePixelRatio() {
+    return Math.min(window.devicePixelRatio || 1, 4) * (qualityMultiplier / 2);
+  }
 
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -79,43 +124,67 @@
     powerPreference: 'high-performance'
   });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(getEffectivePixelRatio());
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.22;
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
-  controls.dampingFactor = 0.05;
+  controls.dampingFactor = 0.055;
   controls.enablePan = false;
-  controls.minDistance = 5.5;
+  controls.minDistance = 5.2;
   controls.maxDistance = 18;
-  controls.maxPolarAngle = Math.PI * 0.68;
-  controls.minPolarAngle = Math.PI * 0.32;
-  controls.maxAzimuthAngle = Math.PI * 0.28;
-  controls.minAzimuthAngle = -Math.PI * 0.28;
+  controls.maxPolarAngle = Math.PI * 0.72;
+  controls.minPolarAngle = Math.PI * 0.28;
+  controls.maxAzimuthAngle = Math.PI * 0.36;
+  controls.minAzimuthAngle = -Math.PI * 0.36;
 
-  function createStarGlowTexture() {
+  // High-precision radial sprite with tight bright core + silky 3D halo
+  function createUltraGlowTexture() {
     const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
+    c.width = 256;
+    c.height = 256;
     const ctx = c.getContext('2d');
 
-    const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    const grad = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
     grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-    grad.addColorStop(0.16, 'rgba(255, 250, 255, 0.95)');
-    grad.addColorStop(0.38, 'rgba(255, 235, 250, 0.45)');
-    grad.addColorStop(0.70, 'rgba(200, 220, 255, 0.10)');
+    grad.addColorStop(0.14, 'rgba(255, 252, 255, 0.98)');
+    grad.addColorStop(0.32, 'rgba(255, 232, 248, 0.52)');
+    grad.addColorStop(0.65, 'rgba(195, 220, 255, 0.11)');
     grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
 
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 128, 128);
-    return new THREE.CanvasTexture(c);
+    ctx.fillRect(0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 8;
+    return tex;
   }
 
-  const spriteTex = createStarGlowTexture();
+  const spriteTex = createUltraGlowTexture();
+
+  let activeMaterial = null;
+
+  function applyQuality(scale) {
+    qualityMultiplier = scale;
+    const pr = getEffectivePixelRatio();
+    renderer.setPixelRatio(pr);
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    if (activeMaterial) {
+      activeMaterial.uniforms.uPixelRatio.value = pr;
+    }
+    document.querySelectorAll('.q-btn').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.scale) === scale);
+    });
+  }
+
+  document.querySelectorAll('.q-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyQuality(Number(btn.dataset.scale)));
+  });
 
   function loadImageWithFallback(paths, index = 0) {
     if (index >= paths.length) {
       buildFallbackBouquet();
-      statusEl.textContent = 'Using generated fallback — check that IMG_8112.png is in your repo root.';
+      statusEl.textContent = 'Using fallback preview — verify IMG_8112.png is in repo root.';
       statusEl.style.color = '#ffb3c6';
       return;
     }
@@ -136,20 +205,20 @@
 
   function buildFallbackBouquet() {
     const fallbackCanvas = document.createElement('canvas');
-    fallbackCanvas.width = 800;
-    fallbackCanvas.height = 600;
+    fallbackCanvas.width = 1024;
+    fallbackCanvas.height = 768;
     const fctx = fallbackCanvas.getContext('2d');
     fctx.fillStyle = '#040711';
-    fctx.fillRect(0, 0, 800, 600);
+    fctx.fillRect(0, 0, 1024, 768);
 
-    for (let i = 0; i < 220; i++) {
+    for (let i = 0; i < 280; i++) {
       const angle = i * 0.35;
-      const rad = i * 0.85;
-      const x = 400 + Math.cos(angle) * rad;
-      const y = 265 + Math.sin(angle) * rad * 0.85;
+      const rad = i * 0.95;
+      const x = 512 + Math.cos(angle) * rad;
+      const y = 340 + Math.sin(angle) * rad * 0.85;
       fctx.fillStyle = i % 2 === 0 ? '#ff4d94' : '#ff99c8';
       fctx.beginPath();
-      fctx.arc(x, y, 7, 0, Math.PI * 2);
+      fctx.arc(x, y, 8, 0, Math.PI * 2);
       fctx.fill();
     }
 
@@ -159,7 +228,8 @@
   }
 
   function buildParticleSystemFromImage(image) {
-    const sampleW = 460;
+    // High-density sampling grid for crisp 8K detail
+    const sampleW = 680;
     const aspect = image.width / image.height;
     const sampleH = Math.round(sampleW / aspect);
 
@@ -167,6 +237,8 @@
     offCanvas.width = sampleW;
     offCanvas.height = sampleH;
     const ctx = offCanvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(image, 0, 0, sampleW, sampleH);
 
     const imgData = ctx.getImageData(0, 0, sampleW, sampleH).data;
@@ -177,13 +249,13 @@
     const phases = [];
     const types = [];
 
-    const worldHeight = 7.6;
+    const worldHeight = 7.8;
     const worldWidth = worldHeight * aspect;
 
     for (let y = 0; y < sampleH; y++) {
       for (let x = 0; x < sampleW; x++) {
         // Mask bottom-right corner mark
-        if (x > sampleW * 0.91 && y > sampleH * 0.87) continue;
+        if (x > sampleW * 0.915 && y > sampleH * 0.875) continue;
 
         const idx = (y * sampleW + x) * 4;
         const r = imgData[idx] / 255;
@@ -195,23 +267,25 @@
         const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
         const saturation = maxC - minC;
 
-        if (luminance < 0.075 && saturation < 0.08) continue;
+        if (luminance < 0.07 && saturation < 0.075) continue;
 
         const nx = (x / sampleW) - 0.5;
         const ny = 0.5 - (y / sampleH);
 
-        const jitterX = (Math.random() - 0.5) * (worldWidth / sampleW) * 0.55;
-        const jitterY = (Math.random() - 0.5) * (worldHeight / sampleH) * 0.55;
+        const jitterX = (Math.random() - 0.5) * (worldWidth / sampleW) * 0.45;
+        const jitterY = (Math.random() - 0.5) * (worldHeight / sampleH) * 0.45;
 
         const wx = nx * worldWidth + jitterX;
         const wy = ny * worldHeight + jitterY;
 
-        const distFromCenter = Math.hypot(nx * 1.4, ny * 1.2);
-        const domeRelief = Math.max(0, 1.0 - distFromCenter * 1.45) * 0.95;
-        const brightnessPop = Math.pow(luminance, 1.3) * 0.65;
-        const wz = domeRelief + brightnessPop + (Math.random() - 0.5) * 0.08;
+        // Sculptural 3D relief: central blooms & bright highlights protrude forward; outer edges curve back
+        const radialDist = Math.hypot(nx * 1.55, ny * 1.25);
+        const dome3D = Math.max(0, 1.0 - radialDist * 1.35) * 1.35;
+        const wrapCurvature = -Math.pow(radialDist, 1.7) * 0.45;
+        const highlightRelief = Math.pow(luminance, 1.45) * 0.85;
+        const wz = dome3D + wrapCurvature + highlightRelief + (Math.random() - 0.5) * 0.09;
 
-        const boost = 1.18;
+        const boost = 1.22;
         positions.push(wx, wy, wz);
         colors.push(
           Math.min(1.0, r * boost),
@@ -219,25 +293,27 @@
           Math.min(1.0, b * boost)
         );
 
-        const pSize = (0.042 + Math.pow(luminance, 1.8) * 0.085) * (0.85 + Math.random() * 0.3);
+        // Crisp micro-particles with bright sparkling highlights
+        const pSize = (0.032 + Math.pow(luminance, 1.9) * 0.072) * (0.85 + Math.random() * 0.3);
         sizes.push(pSize);
         phases.push(Math.random() * Math.PI * 2);
         types.push(0.0);
       }
     }
 
+    // 3D floating stardust around the bouquet
     const dustPalette = [0xff85c0, 0x70c4ff, 0xffe49e, 0x98f5b8, 0xffffff];
     const tmpColor = new THREE.Color();
 
-    for (let i = 0; i < 420; i++) {
-      const rx = (Math.random() - 0.5) * worldWidth * 1.15;
-      const ry = (Math.random() - 0.5) * worldHeight * 1.05;
-      const rz = (Math.random() - 0.3) * 2.4;
+    for (let i = 0; i < 650; i++) {
+      const rx = (Math.random() - 0.5) * worldWidth * 1.2;
+      const ry = (Math.random() - 0.5) * worldHeight * 1.1;
+      const rz = (Math.random() - 0.45) * 3.4;
 
       tmpColor.setHex(dustPalette[i % dustPalette.length]);
       positions.push(rx, ry, rz);
       colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
-      sizes.push(0.05 + Math.random() * 0.09);
+      sizes.push(0.038 + Math.random() * 0.075);
       phases.push(Math.random() * Math.PI * 2);
       types.push(1.0);
     }
@@ -261,43 +337,49 @@
         attribute float aType;
         varying vec3 vColor;
         varying float vAlpha;
+        varying float vDepthGlow;
         uniform float uTime;
         uniform float uPixelRatio;
 
         void main() {
-          vColor = color;
           vec3 pos = position;
 
           if (aType > 0.5) {
-            pos.y += sin(uTime * 0.7 + aPhase) * 0.28;
-            pos.x += cos(uTime * 0.5 + aPhase * 1.2) * 0.22;
-            pos.z += sin(uTime * 0.6 + aPhase) * 0.22;
+            pos.y += sin(uTime * 0.65 + aPhase) * 0.30;
+            pos.x += cos(uTime * 0.48 + aPhase * 1.2) * 0.24;
+            pos.z += sin(uTime * 0.55 + aPhase) * 0.32;
           } else {
-            float wave = sin(uTime * 1.5 + aPhase + pos.x * 1.4 + pos.y * 1.1);
-            pos.z += wave * 0.025;
-            pos.x += cos(uTime * 1.1 + pos.y * 0.9) * 0.012;
+            float wave = sin(uTime * 1.45 + aPhase + pos.x * 1.35 + pos.y * 1.05);
+            pos.z += wave * 0.032;
+            pos.x += cos(uTime * 1.05 + pos.y * 0.85) * 0.014;
           }
+
+          // Subtle 3D depth shading: forward particles glow slightly brighter
+          float depthFactor = clamp((pos.z + 0.8) / 2.6, 0.72, 1.25);
+          vColor = color * depthFactor;
+          vDepthGlow = depthFactor;
 
           vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
           gl_Position = projectionMatrix * mvPosition;
 
-          float twinkle = 0.78 + 0.32 * sin(uTime * 2.8 + aPhase * 4.0);
+          float twinkle = 0.80 + 0.28 * sin(uTime * 2.7 + aPhase * 4.0);
           vAlpha = aType > 0.5
             ? (0.35 + 0.55 * sin(uTime * 1.6 + aPhase))
             : twinkle;
 
-          gl_PointSize = aSize * uPixelRatio * (310.0 / -mvPosition.z) * twinkle;
+          gl_PointSize = aSize * uPixelRatio * (320.0 / -mvPosition.z) * twinkle;
         }
       `,
       fragmentShader: `
         uniform sampler2D uTexture;
         varying vec3 vColor;
         varying float vAlpha;
+        varying float vDepthGlow;
 
         void main() {
           vec4 tex = texture2D(uTexture, gl_PointCoord);
-          if (tex.a < 0.02) discard;
-          gl_FragColor = vec4(vColor, tex.a * vAlpha);
+          if (tex.a < 0.015) discard;
+          gl_FragColor = vec4(vColor, tex.a * vAlpha * clamp(vDepthGlow, 0.85, 1.1));
         }
       `,
       transparent: true,
@@ -306,6 +388,8 @@
       vertexColors: true
     });
 
+    activeMaterial = material;
+
     const points = new THREE.Points(geometry, material);
     scene.add(points);
 
@@ -313,8 +397,8 @@
     window.addEventListener('pointermove', (e) => {
       const nx = (e.clientX / window.innerWidth) * 2 - 1;
       const ny = (e.clientY / window.innerHeight) * 2 - 1;
-      targetRot.y = nx * 0.16;
-      targetRot.x = ny * 0.10;
+      targetRot.y = nx * 0.22;
+      targetRot.x = ny * 0.14;
     });
 
     const clock = new THREE.Clock();
@@ -325,8 +409,8 @@
 
       material.uniforms.uTime.value = t;
 
-      points.rotation.y += (targetRot.y + Math.sin(t * 0.45) * 0.07 - points.rotation.y) * 0.05;
-      points.rotation.x += (targetRot.x + Math.cos(t * 0.35) * 0.04 - points.rotation.x) * 0.05;
+      points.rotation.y += (targetRot.y + Math.sin(t * 0.42) * 0.08 - points.rotation.y) * 0.05;
+      points.rotation.x += (targetRot.x + Math.cos(t * 0.34) * 0.05 - points.rotation.x) * 0.05;
 
       controls.update();
       renderer.render(scene, camera);
@@ -338,8 +422,12 @@
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
+    const pr = getEffectivePixelRatio();
+    renderer.setPixelRatio(pr);
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    if (activeMaterial) {
+      activeMaterial.uniforms.uPixelRatio.value = pr;
+    }
   });
 </script>
 </body>
