@@ -19,39 +19,7 @@
     display: block;
     width: min(100vw, 56.25dvh);
   }
-  .controls {
-    position: fixed;
-    top: 18px;
-    right: 18px;
-    z-index: 10;
-    display: flex;
-    gap: 8px;
-  }
-  .ctrl-btn {
-    height: 42px;
-    min-width: 42px;
-    padding: 0 12px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 212, 224, 0.26);
-    background: rgba(15, 8, 28, 0.62);
-    color: #ffe6ee;
-    font-size: 14px;
-    cursor: pointer;
-    backdrop-filter: blur(8px);
-    display: inline-grid;
-    place-items: center;
-    transition: transform 0.2s ease, background 0.2s ease;
-  }
-  .ctrl-btn:hover {
-    transform: scale(1.05);
-    background: rgba(36, 14, 58, 0.78);
-  }
 </style>
-<div class="controls">
-  <button id="pickBtn" class="ctrl-btn" type="button" title="Choose your own audio file">Pick MP3</button>
-  <button id="audioBtn" class="ctrl-btn" type="button" aria-label="Toggle music" title="Play or pause music">♪</button>
-</div>
-<input id="audioFile" type="file" accept="audio/*" hidden />
 <audio id="bgm" src="./music.mp3" loop preload="auto"></audio>
 <canvas width="1080" height="1920" aria-label="A rose made of 143 ways to say I love you."></canvas>
 <script>
@@ -203,61 +171,20 @@ const languages = [
 ];
 </script>
 <script>
-// ---- music.js (your own <audio> file + local file picker) ----
+// ---- music.js (custom audio file, starts automatically on first interaction) ----
 const music = (() => {
   const audio = document.getElementById("bgm");
-  const fileInput = document.getElementById("audioFile");
-  const pickBtn = document.getElementById("pickBtn");
-  let playing = false;
+  let started = false;
 
   async function start() {
-    if (!audio || playing) return;
+    if (!audio || started) return;
     try {
       await audio.play();
-      playing = true;
-      updateBtn();
+      started = true;
     } catch (_) {}
   }
 
-  function stop() {
-    if (!audio) return;
-    audio.pause();
-    playing = false;
-    updateBtn();
-  }
-
-  function toggle() {
-    if (playing) stop();
-    else start();
-  }
-
-  function updateBtn() {
-    const btn = document.getElementById("audioBtn");
-    if (!btn) return;
-    btn.textContent = playing ? "♪" : "✕";
-    btn.title = playing ? "Pause music" : "Play music";
-  }
-
-  pickBtn?.addEventListener("click", (e) => {
-    e.stopPropagation();
-    fileInput?.click();
-  });
-
-  fileInput?.addEventListener("change", () => {
-    const file = fileInput.files?.[0];
-    if (!file || !audio) return;
-    if (audio.dataset.blobUrl) URL.revokeObjectURL(audio.dataset.blobUrl);
-    const url = URL.createObjectURL(file);
-    audio.dataset.blobUrl = url;
-    audio.src = url;
-    playing = false;
-    start();
-  });
-
-  audio?.addEventListener("play", () => { playing = true; updateBtn(); });
-  audio?.addEventListener("pause", () => { playing = false; updateBtn(); });
-
-  return { start, stop, toggle, updateBtn };
+  return { start };
 })();
 </script>
 <script>
@@ -410,7 +337,7 @@ void main(){
    lum*=1.-.21*(1.-S(0.,9.,i));
    lum*=1.+.77*(1.-close)*pow(1.-v,1.8);
  } else if(isLeaf){
-   // Mirror the rose's word-glint and close-up highlight on the leaves
+   // Match the rose's macro shimmer and fine word-stroke glow on the green leaves
    lum*=1.+.52*leafClose*(.4+leafRim)+.36*sparkle*leafClose;
  }
  if(i==21.&&id==132.&&row==33.){
@@ -706,13 +633,7 @@ async function init() {
 }
 window.addEventListener("load", () => {
   init();
-  const btn = document.getElementById("audioBtn");
-  btn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    music.toggle();
-  });
   window.addEventListener("pointerdown", () => music.start(), { once: true });
-  music.updateBtn();
 });
 function play() {
   const start = performance.now();
