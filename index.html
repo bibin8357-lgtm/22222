@@ -19,31 +19,8 @@
     display: block;
     width: min(100vw, 56.25dvh);
   }
-  #audioBtn {
-    position: fixed;
-    top: 18px;
-    right: 18px;
-    z-index: 10;
-    width: 42px;
-    height: 42px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 212, 224, 0.26);
-    background: rgba(15, 8, 28, 0.62);
-    color: #ffe6ee;
-    font-size: 18px;
-    cursor: pointer;
-    backdrop-filter: blur(8px);
-    display: grid;
-    place-items: center;
-    transition: transform 0.2s ease, background 0.2s ease;
-  }
-  #audioBtn:hover {
-    transform: scale(1.06);
-    background: rgba(36, 14, 58, 0.78);
-  }
 </style>
-<button id="audioBtn" type="button" aria-label="Toggle music" title="Click for music">♪</button>
-<audio id="bgm" src="./musicarch.mp3.mp3" loop preload="auto"></audio>
+<audio id="bgm" src="./musicarch.mp3.mp3" preload="auto"></audio>
 <canvas width="1080" height="1920" aria-label="A rose made of 143 ways to say I love you."></canvas>
 <script>
 // ---- languages.js (phrase, localized "arch") ----
@@ -194,17 +171,21 @@ const languages = [
 ];
 </script>
 <script>
-// ---- music.js (custom audio file: musicarch.mp3.mp3) ----
+// ---- music.js (auto-play on show start, cut after first show L = 28s) ----
 const music = (() => {
   const audio = document.getElementById("bgm");
+  const SHOW_DURATION = 28; // matches L in film.js
+  let showStart = null;
+  let cutDone = false;
   let playing = false;
 
-  async function start() {
-    if (!audio || playing) return;
+  async function start(atTime = 0) {
+    if (!audio || cutDone) return;
     try {
+      audio.loop = false;
+      audio.currentTime = atTime;
       await audio.play();
       playing = true;
-      updateBtn();
     } catch (_) {}
   }
 
@@ -212,25 +193,31 @@ const music = (() => {
     if (!audio) return;
     audio.pause();
     playing = false;
-    updateBtn();
   }
 
-  function toggle() {
-    if (playing) stop();
-    else start();
+  function bindShow(startPerformanceMs) {
+    showStart = startPerformanceMs;
+    cutDone = false;
+    start(0);
   }
 
-  function updateBtn() {
-    const btn = document.getElementById("audioBtn");
-    if (!btn) return;
-    btn.textContent = playing ? "♪" : "✕";
-    btn.title = playing ? "Mute music" : "Play music";
+  function syncWithShow(nowPerformanceMs) {
+    if (showStart === null || cutDone) return;
+    const elapsed = (nowPerformanceMs - showStart) / 1000;
+    if (elapsed >= SHOW_DURATION) {
+      cutDone = true;
+      stop();
+      audio.currentTime = SHOW_DURATION;
+    } else if (!playing && audio.readyState >= 2) {
+      start(elapsed);
+    }
   }
 
-  audio?.addEventListener("play", () => { playing = true; updateBtn(); });
-  audio?.addEventListener("pause", () => { playing = false; updateBtn(); });
+  audio?.addEventListener("ended", () => {
+    playing = false;
+  });
 
-  return { start, stop, toggle, updateBtn };
+  return { start, stop, bindShow, syncWithShow };
 })();
 </script>
 <script>
@@ -663,17 +650,13 @@ async function init() {
 }
 window.addEventListener("load", () => {
   init();
-  const btn = document.getElementById("audioBtn");
-  btn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    music.toggle();
-  });
   window.addEventListener("pointerdown", () => music.start(), { once: true });
-  music.updateBtn();
 });
 function play() {
   const start = performance.now();
+  music.bindShow(start);
   function tick(now) {
+    music.syncWithShow(now);
     frame(((now - start) / 1000) % L);
     requestAnimationFrame(tick);
   }
