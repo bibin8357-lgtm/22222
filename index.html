@@ -243,10 +243,30 @@ uniform float t;
 float openRose(){return S(2.,12.,t);}
 
 float rise(){return S(9.,16.,t);}
-float leave(){return S(23.6,27.45,t);}
-float flight(){return S(10.6,19.,t)*(1.-leave());}
-float turn(){return -.75+.142*min(t,12.)+.70*rise()+.08*S(16.,23.,t)+1.01*leave()+.06*S(21.,24.,t)+.15*S(26.4,29.,t);}
-float tilt(){return .07+1.08*S(3.,14.,t)+.35*rise()-.88*leave();}
+// Phase 1: Petal zoom -> pull back to full rose (t = 10.6 .. 24.5)
+float petalLeave(){return S(21.4,24.4,t);}
+float petalFlight(){return S(10.6,18.4,t)*(1.-petalLeave());}
+// Phase 2: Leaf zoom -> pull back to full rose (t = 24.6 .. 37.6)
+float leafLeave(){return S(33.4,37.4,t);}
+float leafFlight(){return S(24.6,31.2,t)*(1.-leafLeave());}
+
+float turn(){
+  return -.75
+    +.142*min(t,12.)
+    +.70*rise()
+    +.08*S(16.,21.,t)
+    +.95*petalLeave()
+    -.42*S(24.6,31.5,t)*(1.-leafLeave())
+    +.65*leafLeave();
+}
+float tilt(){
+  return .07
+    +1.08*S(3.,14.,t)
+    +.35*rise()
+    -.95*petalLeave()
+    +.38*S(24.6,31.5,t)*(1.-leafLeave())
+    -.45*leafLeave();
+}
 vec3 stem(float k){
  return vec3(-.21*sin(k*5.7)+k*.14,-4.25*k,.14*sin(k*6.));
 }
@@ -288,14 +308,30 @@ vec3 world(float i,float u,float v){
 
 vec3 project(vec3 p){
  float a=turn(),b=tilt();
- float sweep=S(14.,22.3,t);
- vec3 target=petal(21.,mix(.25,-.033,sweep),mix(.78,33.5/36.,sweep));
- vec3 center=vec3(0.,.18+.67*S(3.9,9.5,t)+.32*rise()-1.72*leave(),0.);
- p-=mix(center,target,S(11.2,17.8,t)*(1.-leave()));
+ // 1. Petal target sweep
+ float pSweep=S(14.,20.6,t);
+ vec3 pTarget=petal(21.,mix(.25,-.033,pSweep),mix(.78,33.5/36.,pSweep));
+ // 2. Leaf target sweep across leaf 1 (middle green leaf)
+ float lSweep=S(27.2,32.6,t);
+ vec3 lTarget=leaf(1.,mix(-.14,.14,lSweep),mix(.34,.68,lSweep));
+
+ float fullShift=S(21.4,24.4,t)*(1.-S(24.6,27.2,t));
+ vec3 center=vec3(0.,.18+.67*S(3.9,9.5,t)+.32*rise()-1.72*fullShift-1.65*leafLeave(),0.);
+
+ float pLock=S(11.2,17.4,t)*(1.-petalLeave());
+ float lLock=S(24.8,29.8,t)*(1.-leafLeave());
+ vec3 focus=mix(center,pTarget,pLock);
+ focus=mix(focus,lTarget,lLock);
+ p-=focus;
+
  p.xz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xz;
  p.yz=mat2(cos(b),sin(b),-sin(b),cos(b))*p.yz;
+
  float width=5.09+.63*sin(PI*openRose())+1.05*openRose();
- width*=exp(-1.97*flight()-.48*S(18.,23.65,t)*(1.-leave()));
+ float pZoom=-1.97*petalFlight()-.48*S(17.5,21.4,t)*(1.-petalLeave());
+ float lZoom=-1.82*leafFlight()-.42*S(29.8,33.4,t)*(1.-leafLeave());
+ width*=exp(pZoom+lZoom);
+
  float d=10.-p.z;
  return vec3(p.xy*vec2(1.,.5625)*20./(width*d),-p.z*.09);
 }
@@ -324,9 +360,11 @@ float hash(float v){return fract(sin(v*2.137)*7386.1);}
 void main(){
  float i=floor(coord.x+.5),u=coord.y,v=coord.z;
  bool green=i>=32.;
+ bool isLeaf=i>=33.&&i<36.;
  vec2 rows=vec2(10.,36.);
  if(i==32.) rows=vec2(91.,6.);
- if(i>32.) rows=i<36.?vec2(12.,21.):vec2(7.,9.);
+ // Denser, clear rows on the leaves so "I love you" reads cleanly on zoom
+ if(i>32.) rows=i<36.?vec2(7.,16.):vec2(7.,9.);
  vec2 st=vec2(.5-.5*u,v);
  if(green)st=vec2(v,.5-.5*u);
  vec2 grid=st*rows;
@@ -349,6 +387,7 @@ void main(){
  if(debugMode==2){outColor=vec4((floor((row*rows.x+col+2.)/143.)*41.+i+1.)/255.,(id+1.)/255.,(floor(f.x*8.)+8.*floor(f.y*4.))/255.,1.);return;}
  float light=.5+.5*cos(2.4*i+u+1.7);
  float rim=pow(v,8.);
+ float leafRim=pow(abs(u),5.);
  float fine=textureGrad(words,(tile+fract(vec2(f.x*2.,f.y*2.+.5)))/atlasSize,du*flip*2./atlasSize,dv*flip*2./atlasSize).a;
  fine*=S(.22,.40,abs(f.y-.5));
  float sparkle=pow(.5+.5*sin(index*123.+t*3.1),13.);
@@ -359,10 +398,14 @@ void main(){
  float energy=.37+.42*r+.42*v+1.36*rim+.55*pow(abs(u),10.);
  if(green){
    tint=mix(vec3(.03,.80,.57),vec3(.67,1.,.69),.15+.4*light);
+   tint=mix(tint,mix(vec3(.45,1.,.85),vec3(1.,.88,.62),light),leafRim*.65);
    energy=.61+.48*r+.55*pow(abs(u),13.)+.91*exp(-abs(u)*14.);
    if(i==32.) energy=1.38;
  }
- float close=S(13.5,20.,t)*(1.-S(23.6,27.45,t));
+ float petalClose=S(13.5,19.5,t)*(1.-S(21.4,24.4,t));
+ float leafClose=isLeaf?S(26.2,30.5,t)*(1.-S(33.4,37.4,t)):0.;
+ float close=max(petalClose,leafClose);
+
  tint=mix(tint,vec3(1.,.85,.68),.37*sparkle+.21*glint+.25*close);
  float flicker=.78+.21*r+.42*sparkle+.29*glint;
  float lum=energy*flicker*mix(1.10,.53,close);
@@ -370,14 +413,19 @@ void main(){
    lum*=.67+.63*pow(v,5.)+.42*pow(abs(u),6.);
    tint=mix(tint,vec3(1.,.1,.31),.43*(1.-close));
    lum*=1.-.21*(1.-S(0.,9.,i));
+   lum*=1.+.77*(1.-close)*pow(1.-v,1.8);
+ } else if(isLeaf){
+   // Same macro close-up shimmer and clear word boost as the petals
+   lum*=1.+.65*(1.-leafClose)*pow(1.-abs(u),1.5);
+   tint=mix(tint,vec3(1.,.90,.66),.45*leafClose);
+   lum=mix(lum,lum*1.32,leafClose);
  }
- if(!green)lum*=1.+.77*(1.-close)*pow(1.-v,1.8);
  if(i==21.&&id==132.&&row==33.){
-  tint=mix(tint,vec3(1.,.88,.62),close);
-  lum=mix(lum,1.29,close);
+  tint=mix(tint,vec3(1.,.88,.62),petalClose);
+  lum=mix(lum,1.29,petalClose);
  }
- if(i==21.&&id==0.)lum=mix(lum,1.13,close);
- if(i==21.&&id==118.)lum=mix(lum,1.02,close);
+ if(i==21.&&id==0.)lum=mix(lum,1.13,petalClose);
+ if(i==21.&&id==118.)lum=mix(lum,1.02,petalClose);
  if(green)lum*=1.25;
  float brightness=1.-close;
  vec3 color=tint*(ink*lum + fine*brightness*lum*.80)*smoothstep(-.7,1.56,t);
@@ -418,14 +466,17 @@ function garden(atlas, random) {
     float phase=fract(r*113.05);
     float loose=1.-S(-1.5,2.45,t+.9*(phase-.42));
     vec3 p=world(i,u,v);
-    p+=vec3(cos(728.*r+t),sin(338.*r+t),cos(233.*r-t))*.036*pow(phase,6.)*(1.-flight());
+    float inFlight=clamp(petalFlight()+leafFlight(),0.,1.);
+    p+=vec3(cos(728.*r+t),sin(338.*r+t),cos(233.*r-t))*.036*pow(phase,6.)*(1.-inFlight);
     p+=vec3(sin(r*722.+loose*4.),cos(r*343.-loose*3.),sin(r*122.))*3.*loose*loose;
     vec3 q=project(p);
     float shimmer=pow(.5+.5*sin(4.*t+382.*r),8.);
     float rim=i<32.?pow(v,10.):pow(abs(u),9.);
     float hot=S(.994,1.,r);
-    float scale=1.+flight()*.52;
-    float level=1.-S(13.,17.5,t)*(1.-leave());
+    float scale=1.+inFlight*.52;
+    float petalLevel=1.-S(13.,17.5,t)*(1.-petalLeave());
+    float leafLevel=1.-S(25.5,29.5,t)*(1.-leafLeave());
+    float level=i<32.?petalLevel:(i>=33.&&i<36.?leafLevel:1.);
     level+=.32*hot*shimmer*(1.-level);
     vec3 salmon=mix(vec3(1.,.075,.43),vec3(1.,.53,.38),.4+.5*sin(2.4*i+u+1.7));
     vec3 base=i<32.?salmon:vec3(.22,1.,.61);
@@ -520,7 +571,7 @@ function garden(atlas, random) {
   const marks = [];
   for (let i = 0; i < 41; i++) {
     const [nx, ny] =
-      i < 32 ? [10, 36] : i === 32 ? [91, 6] : i < 36 ? [12, 21] : [7, 9];
+      i < 32 ? [10, 36] : i === 32 ? [91, 6] : i < 36 ? [7, 16] : [7, 9];
     for (let row = 0; row < ny; row++) {
       const offset =
         i === 21 && abs(row - 33) <= 1 ? 0.336 : 0.35 * sin(row * 29 + i * 73);
@@ -563,7 +614,7 @@ function garden(atlas, random) {
 // ---- film.js ----
 const W = 1080,
   H = 1920,
-  L = 28,
+  L = 38,
   canvas = document.querySelector("canvas"),
   c = canvas.getContext("2d", { alpha: false });
 let seed = 143;
@@ -748,7 +799,7 @@ function gleam(g, x, y, r, rot = 0) {
   g.restore();
 }
 function air(t) {
-  let d = S(13, 21, t),
+  let d = S(13, 21, t) * (1 - S(21.4, 24.4, t)) + S(25.5, 31., t) * (1 - S(33.4, 37.4, t)),
     shift = sin(t * 0.28) * 40;
   c.drawImage(sky.canvas, -55 + shift, -82 - t * 2, W + 110, H + 230);
   c.save();
@@ -815,3 +866,5 @@ function fairy(t, front) {
 }
 </script>
 </html>
+
+p
