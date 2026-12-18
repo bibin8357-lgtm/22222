@@ -3,7 +3,6 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>143 • A rose for you</title>
-<!-- A rose made of "I love you" in 143 languages. By Sadman, asksadman.com. Open this file in Chrome on a computer. -->
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=block" rel="stylesheet" />
 <style>
@@ -46,7 +45,6 @@
 <audio id="bgm" src="./musicarch.mp3.mp3" loop preload="auto"></audio>
 <canvas width="1080" height="1920" aria-label="A rose made of 143 ways to say I love you."></canvas>
 <script>
-// ---- languages.js (phrase, localized "arch") ----
 const languages = [
   ["Bengali", "আমি তোমাকে ভালোবাসি", "খিলান"],
   ["Mi’kmaq", "Kesalul", "arch"],
@@ -194,47 +192,30 @@ const languages = [
 ];
 </script>
 <script>
-// ---- music.js (custom audio file: musicarch.mp3.mp3) ----
 const music = (() => {
   const audio = document.getElementById("bgm");
   let playing = false;
-
   async function start() {
     if (!audio || playing) return;
-    try {
-      await audio.play();
-      playing = true;
-      updateBtn();
-    } catch (_) {}
+    try { await audio.play(); playing = true; updateBtn(); } catch (_) {}
   }
-
   function stop() {
     if (!audio) return;
-    audio.pause();
-    playing = false;
-    updateBtn();
+    audio.pause(); playing = false; updateBtn();
   }
-
-  function toggle() {
-    if (playing) stop();
-    else start();
-  }
-
+  function toggle() { if (playing) stop(); else start(); }
   function updateBtn() {
     const btn = document.getElementById("audioBtn");
     if (!btn) return;
     btn.textContent = playing ? "♪" : "✕";
     btn.title = playing ? "Mute music" : "Play music";
   }
-
   audio?.addEventListener("play", () => { playing = true; updateBtn(); });
   audio?.addEventListener("pause", () => { playing = false; updateBtn(); });
-
   return { start, stop, toggle, updateBtn };
 })();
 </script>
 <script>
-// ---- garden.js ----
 const surface = `
 uniform float t;
 #define PI 3.14159265
@@ -243,19 +224,17 @@ uniform float t;
 float openRose(){return S(2.,12.,t);}
 float rise(){return S(9.,16.,t);}
 float leavePetal(){return S(23.6,27.2,t);}
-
-// Leaf zoom phase: 27.6s -> 38.4s, then exit -> 42.0s
-float leafIn(){return S(27.6,31.2,t);}
-float leafOut(){return S(38.4,41.6,t);}
-float leafStage(){return leafIn()*(1.-leafOut());}
-float exitScene(){return S(38.6,42.0,t);}
-
+float leafZoom(){return S(27.5,31.5,t)*(1.-S(38.0,41.6,t));}
+float leave(){return S(38.2,42.0,t);}
 float flight(){return S(10.6,19.,t)*(1.-leavePetal());}
+
 float turn(){
-  return -.75+.142*min(t,12.)+.70*rise()+.08*S(16.,23.,t)+1.01*leavePetal()+.06*S(21.,24.,t)+.15*S(26.4,29.,t);
+  float base = -.75+.142*min(t,12.)+.70*rise()+.08*S(16.,23.,t)+1.01*leavePetal()+.06*S(21.,24.,t)+.15*S(26.4,29.,t);
+  return mix(base, -.44 + .35*S(31.5,38.0,t), leafZoom()) + 1.01*leave();
 }
 float tilt(){
-  return .07+1.08*S(3.,14.,t)+.35*rise()-.88*leavePetal();
+  float base = .07+1.08*S(3.,14.,t)+.35*rise()-.88*leavePetal();
+  return mix(base, 1.08, leafZoom()) - .88*leave();
 }
 vec3 stem(float k){
  return vec3(-.21*sin(k*5.7)+k*.14,-4.25*k,.14*sin(k*6.));
@@ -288,67 +267,37 @@ vec3 leaf(float j,float u,float v){
  return p;
 }
 vec3 world(float i,float u,float v){
- vec3 p;
- if(i<32.) p=petal(i,u,v);
- else if(i<33.) p=stem(v)+vec3(.047*cos(PI*u),0.,.047*sin(PI*u))*(1.-.95*v+.78*exp(-22.*v));
- else if(i<36.) p=leaf(i-33.,u,v);
- else {
-   float a=(i-36.)*1.256637+.33*u*(1.-v);
-   float r=.04+.82*v;
-   p=vec3(cos(a)*r,.12*sin(4.*v)+.2*v-.29*v*openRose(),sin(a)*r);
- }
-
- // During the leaf close-up stage, bring the green leaves & stem cleanly in front
- // of the rose head and lay leaf(0) flat toward the camera so its words are legible.
- if(leafStage()>0.001){
-   float isGreen=step(32.,i);
-   float isHeroLeaf=1.-smoothstep(0.0,0.4,abs(i-33.));
-   vec3 anchor=leaf(0.,0.,.52);
-   vec3 leafFlat=vec3(u*1.15, (v-.52)*2.1, .35);
-   vec3 greenShift=vec3(0., .35, 3.2);
-   vec3 petalPush=vec3(0., -3.8, -5.5);
-   p=mix(p, mix(p+greenShift, leafFlat+anchor, isHeroLeaf), isGreen*leafStage());
-   p=mix(p, p+petalPush, (1.-isGreen)*leafStage());
- }
- return p;
+ if(i<32.) return petal(i,u,v);
+ if(i<33.)return stem(v)+vec3(.047*cos(PI*u),0.,.047*sin(PI*u))*(1.-.95*v+.78*exp(-22.*v));
+ if(i<36.)return leaf(i-33.,u,v);
+ float a=(i-36.)*1.256637+.33*u*(1.-v);
+ float r=.04+.82*v;
+ return vec3(cos(a)*r,.12*sin(4.*v)+.2*v-.29*v*openRose(),sin(a)*r);
 }
-
 vec3 project(vec3 p){
  float a=turn(),b=tilt();
  float sweep=S(14.,22.3,t);
  vec3 petalTarget=petal(21.,mix(.25,-.033,sweep),mix(.78,33.5/36.,sweep));
-
- // Pan across the flattened hero leaf (31.2s -> 38.4s)
- float leafPan=S(31.2,38.2,t);
- vec3 leafAnchor=leaf(0.,0.,.52);
- vec3 leafTarget=leafAnchor+vec3(mix(-.42,.42,leafPan), mix(-.55,.55,leafPan), .35);
-
- vec3 center=vec3(0.,.18+.67*S(3.9,9.5,t)+.32*rise()-(1.72*leavePetal())*(1.-leafIn())-1.72*exitScene(),0.);
- vec3 focus=mix(center,petalTarget,S(11.2,17.8,t)*(1.-leavePetal()));
- focus=mix(focus,leafTarget,leafStage());
-
+ float leafSweep=S(30.5,37.8,t);
+ vec3 leafTarget=leaf(0.,mix(-.35,.35,leafSweep),mix(.25,.82,leafSweep));
+ vec3 center=vec3(0.,.18+.67*S(3.9,9.5,t)+.32*rise()-1.72*leave(),0.);
+ vec3 focus=mix(center,petalTarget,S(11.2,17.8,t)*(1.-leavePetal())*(1.-leafZoom()));
+ focus=mix(focus,leafTarget,leafZoom());
  p-=focus;
- float rotBlend=1.-leafStage();
- float ar=a*rotBlend, br=b*rotBlend;
- p.xz=mat2(cos(ar),sin(ar),-sin(ar),cos(ar))*p.xz;
- p.yz=mat2(cos(br),sin(br),-sin(br),cos(br))*p.yz;
-
+ p.xz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xz;
+ p.yz=mat2(cos(b),sin(b),-sin(b),cos(b))*p.yz;
  float width=5.09+.63*sin(PI*openRose())+1.05*openRose();
- width*=exp(-1.97*flight()-.48*S(18.,23.65,t)*(1.-leavePetal()));
- width=mix(width, 2.25, leafStage());
-
- float d=max(2.0, 10.-p.z);
- return vec3(p.xy*vec2(1.,.5625)*20./(width*d), clamp(-p.z*.09, -.95, .95));
+ width*=exp(-1.97*flight()-.48*S(18.,23.65,t)*(1.-leavePetal())*(1.-leafZoom()));
+ width=mix(width, width*0.24, leafZoom());
+ float d=max(2.2, 10.-p.z);
+ return vec3(p.xy*vec2(1.,.5625)*20./(width*d),-p.z*.09);
 }
 `;
-const vertex =
-  `#version 300 es
+const vertex = `#version 300 es
 precision highp float;
 in vec4 data;
 out vec3 coord;
-` +
-  surface +
-  `
+` + surface + `
 void main(){
  coord=data.xyz;
  gl_Position=vec4(project(world(data.x,data.y,data.z)),1.);
@@ -400,13 +349,12 @@ void main(){
  float energy=.37+.42*r+.42*v+1.36*rim+.55*pow(abs(u),10.);
  if(green){
    tint=mix(vec3(.03,.80,.57),vec3(.67,1.,.69),.15+.4*light);
-   energy=.61+.48*r+.55*pow(abs(u),13.)+.91*exp(-abs(u)*14.);
-   if(i==32.) energy=1.38;
+   energy=.72+.48*r+.55*pow(abs(u),13.)+.91*exp(-abs(u)*14.);
+   if(i==32.) energy=1.45;
  }
  float petalClose=S(13.5,20.,t)*(1.-S(23.6,27.2,t));
- float leafClose=S(28.0,31.5,t)*(1.-S(38.4,41.6,t));
+ float leafClose=S(28.5,32.0,t)*(1.-S(38.0,41.6,t));
  float close=max(petalClose,leafClose);
-
  tint=mix(tint,vec3(1.,.85,.68),.37*sparkle+.21*glint+.25*close);
  float flicker=.78+.21*r+.42*sparkle+.29*glint;
  float lum=energy*flicker*mix(1.10,.53,close);
@@ -414,8 +362,8 @@ void main(){
    lum*=.67+.63*pow(v,5.)+.42*pow(abs(u),6.);
    tint=mix(tint,vec3(1.,.1,.31),.43*(1.-close));
    lum*=1.-.21*(1.-S(0.,9.,i));
+   lum*=1.+.77*(1.-close)*pow(1.-v,1.8);
  }
- if(!green)lum*=1.+.77*(1.-close)*pow(1.-v,1.8);
  if(i==21.&&id==132.&&row==33.){
   tint=mix(tint,vec3(1.,.88,.62),petalClose);
   lum=mix(lum,1.29,petalClose);
@@ -423,9 +371,9 @@ void main(){
  if(i==21.&&id==0.)lum=mix(lum,1.13,petalClose);
  if(i==21.&&id==118.)lum=mix(lum,1.02,petalClose);
  if(green){
-   lum*=1.25;
-   if(i==33.){
-     tint=mix(tint,vec3(.84,1.,.90),leafClose*.65);
+   lum*=1.38;
+   if(i>=33.&&i<=35.){
+     tint=mix(tint,vec3(.84,1.,.90),leafClose*.6);
      lum=mix(lum,1.35,leafClose);
    }
  }
@@ -439,49 +387,39 @@ function garden(atlas, random) {
   layer.width = 1080;
   layer.height = 1920;
   const gl = layer.getContext("webgl2", {
-    alpha: true,
-    premultipliedAlpha: true,
-    antialias: true,
-    preserveDrawingBuffer: true,
+    alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true,
   });
   if (!gl) throw Error("This film requires WebGL 2.");
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
   gl.generateMipmap(gl.TEXTURE_2D);
-  gl.texParameteri(
-    gl.TEXTURE_2D,
-    gl.TEXTURE_MIN_FILTER,
-    gl.LINEAR_MIPMAP_LINEAR,
-  );
-  const pVert =
-    `#version 300 es
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  const pVert = `#version 300 es
   precision highp float;
   in vec4 data;
   out vec3 radiance;
   out float power;
-  ` +
-    surface +
-    `
+  ` + surface + `
   void main(){
     float i=data.x,u=data.y,v=data.z,r=data.w;
     float phase=fract(r*113.05);
     float loose=1.-S(-1.5,2.45,t+.9*(phase-.42));
     vec3 p=world(i,u,v);
-    p+=vec3(cos(728.*r+t),sin(338.*r+t),cos(233.*r-t))*.036*pow(phase,6.)*(1.-flight())*(1.-leafStage());
+    p+=vec3(cos(728.*r+t),sin(338.*r+t),cos(233.*r-t))*.036*pow(phase,6.)*(1.-flight());
     p+=vec3(sin(r*722.+loose*4.),cos(r*343.-loose*3.),sin(r*122.))*3.*loose*loose;
     vec3 q=project(p);
     float shimmer=pow(.5+.5*sin(4.*t+382.*r),8.);
     float rim=i<32.?pow(v,10.):pow(abs(u),9.);
     float hot=S(.994,1.,r);
-    float scale=1.+flight()*.52;
+    float scale=1.+flight()*.52+leafZoom()*.35;
     float level=1.-S(13.,17.5,t)*(1.-leavePetal());
-    level=max(level*(1.-leafStage()), leafStage()*(i>=32.?1.1:0.05));
+    level=max(level*(1.-leafZoom()), leafZoom()*(i>=32.?1.0:.12));
     level+=.32*hot*shimmer*(1.-level);
     vec3 salmon=mix(vec3(1.,.075,.43),vec3(1.,.53,.38),.4+.5*sin(2.4*i+u+1.7));
     vec3 base=i<32.?salmon:vec3(.22,1.,.61);
     radiance=mix(base,vec3(1.,.95,.79),.13+.48*shimmer+.33*hot+.16*rim);
-    float density=i<32.?(.13+.23*v+.20*rim)*(.12+1.32*S(0.,19.,i)):.23;
+    float density=i<32.?(.13+.23*v+.20*rim)*(.12+1.32*S(0.,19.,i)):.34;
     density*=1.-.68*loose;
     radiance*=level*mix(density*(.5+phase*.73+shimmer),.62+shimmer,hot);
     power=hot;
@@ -508,13 +446,11 @@ function garden(atlas, random) {
       let shader = gl.createShader(type);
       gl.shaderSource(shader, src);
       gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-        throw Error(gl.getShaderInfoLog(shader));
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
       gl.attachShader(prog, shader);
     }
     gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS))
-      throw Error(gl.getProgramInfoLog(prog));
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     let attr = gl.getAttribLocation(prog, "data");
@@ -522,14 +458,9 @@ function garden(atlas, random) {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(attr);
     gl.vertexAttribPointer(attr, 4, gl.FLOAT, false, 0, 0);
-
     if (indices) {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(
-        gl.ELEMENT_ARRAY_BUFFER,
-        new Uint32Array(indices),
-        gl.STATIC_DRAW,
-      );
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(indices), gl.STATIC_DRAW);
     }
     const time = gl.getUniformLocation(prog, "t");
     const debug = gl.getUniformLocation(prog, "debugMode");
@@ -552,57 +483,41 @@ function garden(atlas, random) {
       return layer;
     };
   }
-  const mesh = [],
-    indices = [];
+  const mesh = [], indices = [];
   for (let i = 0; i < 41; i++) {
-    const base = mesh.length / 4,
-      N = 108,
-      M = 72;
+    const base = mesh.length / 4, N = 108, M = 72;
     for (let y = 0; y <= M; y++)
       for (let x = 0; x <= N; x++) {
         mesh.push(i, (x * 2) / N - 1, y / M, 0);
         const k = base + x + y * (N + 1);
-        if (y && x)
-          indices.push(k, k - 1, k - N - 1, k - N - 1, k - 1, k - N - 2);
+        if (y && x) indices.push(k, k - 1, k - N - 1, k - N - 1, k - 1, k - N - 2);
       }
   }
   gl.enable(gl.DEPTH_TEST);
   const pixels = atlas.getContext("2d").getImageData(0, 0, 4096, 2304).data;
   const marks = [];
   for (let i = 0; i < 41; i++) {
-    const [nx, ny] =
-      i < 32 ? [10, 36] : i === 32 ? [91, 6] : i < 36 ? [12, 21] : [7, 9];
+    const [nx, ny] = i < 32 ? [10, 36] : i === 32 ? [91, 6] : i < 36 ? [12, 21] : [7, 9];
     for (let row = 0; row < ny; row++) {
-      const offset =
-        i === 21 && abs(row - 33) <= 1 ? 0.336 : 0.35 * sin(row * 29 + i * 73);
+      const offset = i === 21 && abs(row - 33) <= 1 ? 0.336 : 0.35 * sin(row * 29 + i * 73);
       for (let col = 0; col < nx; col++) {
         let id = ((row * nx + col + i * 433) * 37) % 143;
-        if (id === 59) id = 132;
-        else if (id === 132) id = 59;
+        if (id === 59) id = 132; else if (id === 132) id = 59;
         const at = (id % 8) * 512 + Math.floor(id / 8) * 128 * 4096;
-        const count = i < 32 ? (row === 35 ? 90 : 24) : i === 32 ? 19 : 37;
+        const count = i < 32 ? (row === 35 ? 90 : 24) : i === 32 ? 28 : 54;
         for (let n = 0; n < count; n++) {
           let x, y;
           do {
             x = Math.floor(512 * random());
             y = Math.floor(128 * random());
           } while (pixels[4 * (at + 4096 * y + x) + 3] < 130);
-          let a = (col + (x + 0.5) / 512 - offset) / nx,
-            b = (row + (y + 0.5) / 128) / ny;
-          if (a >= 0 && a <= 1)
-            marks.push(i, 1 - 2 * (i < 32 ? a : b), i < 32 ? b : a, random());
+          let a = (col + (x + 0.5) / 512 - offset) / nx, b = (row + (y + 0.5) / 128) / ny;
+          if (a >= 0 && a <= 1) marks.push(i, 1 - 2 * (i < 32 ? a : b), i < 32 ? b : a, random());
         }
       }
     }
   }
-  const base = pass(mesh, indices),
-    stars = pass(marks, null);
-  window.visibility = (t) => {
-    base(t, 2);
-    const bytes = new Uint8Array(1080 * 1920 * 4);
-    gl.readPixels(0, 0, 1080, 1920, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
-    return bytes;
-  };
+  const base = pass(mesh, indices), stars = pass(marks, null);
   return (t, mode = 0) => {
     base(t, mode);
     if (!mode) stars(t, mode);
@@ -611,26 +526,16 @@ function garden(atlas, random) {
 }
 </script>
 <script>
-// ---- film.js ----
-const W = 1080,
-  H = 1920,
-  L = 42,
-  canvas = document.querySelector("canvas"),
-  c = canvas.getContext("2d", { alpha: false });
+const W = 1080, H = 1920, L = 42, canvas = document.querySelector("canvas"), c = canvas.getContext("2d", { alpha: false });
 let seed = 143;
-const random = () =>
-  (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 function layer(w = W, h = H) {
   const a = document.createElement("canvas");
-  a.width = w;
-  a.height = h;
+  a.width = w; a.height = h;
   return a.getContext("2d");
 }
 const clamp = (x) => Math.min(1, Math.max(0, x)),
-  S = (a, b, t) => {
-    let x = clamp((t - a) / (b - a));
-    return x * x * (3 - 2 * x);
-  },
+  S = (a, b, t) => { let x = clamp((t - a) / (b - a)); return x * x * (3 - 2 * x); },
   mix = (a, b, t) => a + (b - a) * t;
 const { PI, sin, cos, abs, pow } = Math;
 const atlas = layer(8 * 512, 18 * 128);
@@ -639,21 +544,14 @@ function lettering() {
   languages.forEach(([, phrase, archWord], i) => {
     const x = (i % 8) * 512 + 256;
     const y = Math.floor(i / 8) * 128;
-
     atlas.textAlign = "center";
     atlas.direction = /[\u0590-\u08ff]/.test(phrase) ? "rtl" : "ltr";
-
     atlas.font = "44px Georgia, serif";
     const m1 = atlas.measureText(phrase);
-    const size1 = Math.min(
-      62,
-      (44 * 476) / Math.max(1, m1.width),
-      (44 * 58) / Math.max(1, (m1.actualBoundingBoxAscent || 34) + (m1.actualBoundingBoxDescent || 10)),
-    );
+    const size1 = Math.min(62, (44 * 476) / Math.max(1, m1.width), (44 * 58) / Math.max(1, (m1.actualBoundingBoxAscent || 34) + (m1.actualBoundingBoxDescent || 10)));
     atlas.font = size1 + "px Georgia, serif";
     atlas.fillStyle = "white";
     atlas.fillText(phrase, x, y + 48);
-
     atlas.direction = /[\u0590-\u08ff]/.test(archWord) ? "rtl" : "ltr";
     atlas.font = "italic 25px Georgia, serif";
     const m2 = atlas.measureText(archWord);
@@ -664,203 +562,98 @@ function lettering() {
   });
 }
 
-const halo = layer(540, 960),
-  small = layer(180, 320);
+const halo = layer(540, 960), small = layer(180, 320);
 function glow(img) {
   c.save();
   c.drawImage(img, 0, 0);
-  halo.clearRect(0, 0, 540, 960);
-  halo.drawImage(img, 0, 0, 540, 960);
-  small.clearRect(0, 0, 180, 320);
-  small.drawImage(halo.canvas, 0, 0, 180, 320);
+  halo.clearRect(0, 0, 540, 960); halo.drawImage(img, 0, 0, 540, 960);
+  small.clearRect(0, 0, 180, 320); small.drawImage(halo.canvas, 0, 0, 180, 320);
   c.globalCompositeOperation = "lighter";
-  c.filter = "blur(5px)";
-  c.globalAlpha = 0.48;
-  c.drawImage(halo.canvas, 0, 0, W, H);
-  c.filter = "blur(30px)";
-  c.globalAlpha = 0.44;
-  c.drawImage(small.canvas, 0, 0, W, H);
+  c.filter = "blur(5px)"; c.globalAlpha = 0.48; c.drawImage(halo.canvas, 0, 0, W, H);
+  c.filter = "blur(30px)"; c.globalAlpha = 0.44; c.drawImage(small.canvas, 0, 0, W, H);
   c.restore();
 }
 async function init() {
-  await Promise.all(
-    ['100px "Instrument Serif"', 'italic 100px "Instrument Serif"'].map((f) =>
-      document.fonts.load(f),
-    ),
-  );
+  await Promise.all(['100px "Instrument Serif"', 'italic 100px "Instrument Serif"'].map((f) => document.fonts.load(f)));
   lettering();
   let flower = (window.flower = garden(atlas.canvas, random));
-  const paint = (t) => {
-    air(t);
-    fairy(t, false);
-    glow(flower(t));
-    fairy(t, true);
-  };
+  const paint = (t) => { air(t); fairy(t, false); glow(flower(t)); fairy(t, true); };
   window.frame = paint;
-  window.cover = () => {
-    air(3);
-    c.save();
-    c.translate(540, 1120);
-    c.scale(1.03, 1.03);
-    c.translate(-540, -960);
-    glow(flower(9.12));
-    c.restore();
-  };
-  window.draw = (t) => {
-    frame(t);
-    return canvas.toDataURL("image/jpeg", 0.97).split(",")[1];
-  };
   if (!location.search.includes("render")) play();
 }
 window.addEventListener("load", () => {
   init();
   const btn = document.getElementById("audioBtn");
-  btn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    music.toggle();
-  });
+  btn.addEventListener("click", (e) => { e.stopPropagation(); music.toggle(); });
   window.addEventListener("pointerdown", () => music.start(), { once: true });
   music.updateBtn();
 });
 function play() {
   const start = performance.now();
-  function tick(now) {
-    frame(((now - start) / 1000) % L);
-    requestAnimationFrame(tick);
-  }
+  function tick(now) { frame(((now - start) / 1000) % L); requestAnimationFrame(tick); }
   requestAnimationFrame(tick);
 }
 </script>
 <script>
-// ---- sky.js ----
 const sky = layer(540, 960);
 function night() {
   const a = sky.createImageData(540, 960);
   const n = Float32Array.from({ length: 65536 }, random);
   function noise(x, y) {
     const k = (Math.floor(x) & 255) + ((Math.floor(y) & 255) << 8);
-    let dx = S(0, 1, x - Math.floor(x)),
-      dy = S(0, 1, y - Math.floor(y));
-    return mix(
-      mix(n[k], n[(k + 1) & 65535], dx),
-      mix(n[(k + 256) & 65535], n[(k + 257) & 65535], dx),
-      dy,
-    );
+    let dx = S(0, 1, x - Math.floor(x)), dy = S(0, 1, y - Math.floor(y));
+    return mix(mix(n[k], n[(k + 1) & 65535], dx), mix(n[(k + 256) & 65535], n[(k + 257) & 65535], dx), dy);
   }
   for (let y = 0; y < 960; y++)
     for (let x = 0; x < 540; x++) {
-      let u = x / 540,
-        v = y / 960,
-        m = 0,
-        p = u * 4 + 7,
-        q = v * 5 - u * 3;
+      let u = x / 540, v = y / 960, m = 0, p = u * 4 + 7, q = v * 5 - u * 3;
       for (let j = 0; j < 8; j++) {
         m += pow(0.59, j) * (noise(p, q) - 0.43);
         [p, q] = [1.87 * p + 0.88 * q + 2, 0.88 * p - 1.87 * q + 3];
       }
-      const haze =
-        pow(0.5 + 0.5 * sin(4.5 * v + 3.7 * u + 2.1 * m + 1), 4) * 0.62 +
-        pow(0.5 + 0.5 * cos(7 * v - 4.2 * u + 2 * m), 6) * 0.4;
-      let cloud = (0.33 + abs(m)) * haze,
-        r = Math.exp(-((u - 0.5) ** 2 * 3 + (v - 0.5) ** 2 * 11)),
-        grain = random() * 2;
-      a.data.set(
-        [
-          6 + grain + cloud * (19 + 23 * v) + r * 21,
-          3 + grain + cloud * 11 + r * 5,
-          14 + grain + cloud * 40 + r * 16,
-          255,
-        ],
-        (y * 540 + x) * 4,
-      );
+      const haze = pow(0.5 + 0.5 * sin(4.5 * v + 3.7 * u + 2.1 * m + 1), 4) * 0.62 + pow(0.5 + 0.5 * cos(7 * v - 4.2 * u + 2 * m), 6) * 0.4;
+      let cloud = (0.33 + abs(m)) * haze, r = Math.exp(-((u - 0.5) ** 2 * 3 + (v - 0.5) ** 2 * 11)), grain = random() * 2;
+      a.data.set([6 + grain + cloud * (19 + 23 * v) + r * 21, 3 + grain + cloud * 11 + r * 5, 14 + grain + cloud * 40 + r * 16, 255], (y * 540 + x) * 4);
     }
   sky.putImageData(a, 0, 0);
 }
 night();
-const stars = Array.from({ length: 1700 }, (_, i) => [
-  random() * 1320 - 660,
-  random() * 2200 - 1100,
-  random(),
-  random() * 6.283,
-  i % 6,
-]);
+const stars = Array.from({ length: 1700 }, (_, i) => [random() * 1320 - 660, random() * 2200 - 1100, random(), random() * 6.283, i % 6]);
 function gleam(g, x, y, r, rot = 0) {
-  g.save();
-  g.translate(x, y);
-  g.rotate(rot);
-  g.scale(r, r * 1.36);
-  g.beginPath();
-  g.moveTo(0, -1);
-  for (let j = 0; j < 4; j++) {
-    g.quadraticCurveTo(0.03, -0.036, 1, 0);
-    g.rotate(PI / 2);
-  }
-  g.fill();
-  g.restore();
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(r, r * 1.36); g.beginPath(); g.moveTo(0, -1);
+  for (let j = 0; j < 4; j++) { g.quadraticCurveTo(0.03, -0.036, 1, 0); g.rotate(PI / 2); }
+  g.fill(); g.restore();
 }
 function air(t) {
-  let d = S(13, 21, t) * (1 - S(23.6, 27.2, t)) + S(27.6, 32.0, t) * (1 - S(38.4, 41.6, t)),
-    shift = sin(t * 0.28) * 40;
-  c.drawImage(sky.canvas, -55 + shift, -82 - t * 1.3, W + 110, H + 230);
-  c.save();
-  c.globalCompositeOperation = "lighter";
+  let d = S(13, 21, t) * (1 - S(23.6, 27.2, t)) + S(27.5, 32.0, t) * (1 - S(38.0, 41.6, t)), shift = sin(t * 0.28) * 40;
+  c.drawImage(sky.canvas, -55 + shift, -82 - t * 1.5, W + 110, H + 230);
+  c.save(); c.globalCompositeOperation = "lighter";
   for (let [x0, y0, v, a, i] of stars) {
-    let k = 1 + v * (0.025 * t + 0.82 * d),
-      x = 540 + x0 * k + 48 * sin(t * 0.21 + a),
-      y = 960 + y0 * k - v * t * 7;
+    let k = 1 + v * (0.03 * t + 0.82 * d), x = 540 + x0 * k + 48 * sin(t * 0.21 + a), y = 960 + y0 * k - v * t * 8;
     if (x < 0 || x > W || y < 0 || y > H) continue;
     let flick = pow(0.5 + 0.5 * sin(a * 7 + t * (1 + v)), 4);
-    c.fillStyle = [
-      "#fff3ea",
-      "#ffd9c7",
-      "#ff9da2",
-      "#aca1ff",
-      "#ffe4ab",
-      "#a8eeff",
-    ][i];
+    c.fillStyle = ["#fff3ea", "#ffd9c7", "#ff9da2", "#aca1ff", "#ffe4ab", "#a8eeff"][i];
     c.globalAlpha = (0.15 + 0.85 * flick) * (0.18 + 0.75 * v);
-    if (v > 0.937) {
-      c.shadowColor = c.fillStyle;
-      c.shadowBlur = 13;
-      gleam(c, x, y, (3 + flick * 14) * k * 0.83, 0.22 * sin(a + t * 0.51));
-      c.shadowBlur = 0;
-    } else {
-      c.beginPath();
-      c.arc(x, y, 0.62 + v * v * 2, 0, PI * 2);
-      c.fill();
-    }
+    if (v > 0.937) { c.shadowColor = c.fillStyle; c.shadowBlur = 13; gleam(c, x, y, (3 + flick * 14) * k * 0.83, 0.22 * sin(a + t * 0.51)); c.shadowBlur = 0; }
+    else { c.beginPath(); c.arc(x, y, 0.62 + v * v * 2, 0, PI * 2); c.fill(); }
   }
   c.restore();
 }
-const dots = Array.from({ length: 6400 }, () => [
-  random(),
-  random() + random() + random() - 1.5,
-  random(),
-  random(),
-]);
+const dots = Array.from({ length: 6400 }, () => [random(), random() + random() + random() - 1.5, random(), random()]);
 function fairy(t, front) {
   const on = S(-0.4, 0.81, t) * (1 - S(8, 11.5, t));
   if (!on) return;
-  c.save();
-  c.globalCompositeOperation = "lighter";
+  c.save(); c.globalCompositeOperation = "lighter";
   for (let [v, u, k, b] of dots) {
     let a = v * 12 - t * 1.5 + 1.2;
     if (sin(a) > 0 !== front) continue;
-    let r =
-      (265 + 152 * S(2, 9, t)) * (0.62 + 0.45 * sin(v * 3.13)) +
-      u * (14 + b ** 4 * 145);
-    let x = 540 + r * cos(a),
-      y = 1770 - 1390 * v + (100 + 85 * v) * sin(a) + 28 * u;
-    let strength =
-      on *
-      pow(sin(v * PI), 0.74) *
-      (0.25 + 0.75 * pow(0.5 + 0.5 * cos(t * 3.6 + k * 110), 4)) *
-      (front ? 0.92 : 0.62);
+    let r = (265 + 152 * S(2, 9, t)) * (0.62 + 0.45 * sin(v * 3.13)) + u * (14 + b ** 4 * 145);
+    let x = 540 + r * cos(a), y = 1770 - 1390 * v + (100 + 85 * v) * sin(a) + 28 * u;
+    let strength = on * pow(sin(v * PI), 0.74) * (0.25 + 0.75 * pow(0.5 + 0.5 * cos(t * 3.6 + k * 110), 4)) * (front ? 0.92 : 0.62);
     c.globalAlpha = strength;
     c.fillStyle = k > 0.52 ? "#ffcd7f" : "#ff85ad";
     let size = 1 + b * 2;
-    if (k > 0.994) gleam(c, x, y, 4 + 11 * strength, 0.15);
-    else c.fillRect(x, y, size, size);
+    if (k > 0.994) gleam(c, x, y, 4 + 11 * strength, 0.15); else c.fillRect(x, y, size, size);
   }
   c.restore();
 }
