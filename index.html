@@ -19,30 +19,40 @@
     display: block;
     width: min(100vw, 56.25dvh);
   }
-  #audioBtn {
+  .controls {
     position: fixed;
     top: 18px;
     right: 18px;
     z-index: 10;
-    width: 42px;
+    display: flex;
+    gap: 8px;
+  }
+  .ctrl-btn {
     height: 42px;
+    min-width: 42px;
+    padding: 0 12px;
     border-radius: 999px;
     border: 1px solid rgba(255, 212, 224, 0.26);
     background: rgba(15, 8, 28, 0.62);
     color: #ffe6ee;
-    font-size: 18px;
+    font-size: 14px;
     cursor: pointer;
     backdrop-filter: blur(8px);
-    display: grid;
+    display: inline-grid;
     place-items: center;
     transition: transform 0.2s ease, background 0.2s ease;
   }
-  #audioBtn:hover {
-    transform: scale(1.06);
+  .ctrl-btn:hover {
+    transform: scale(1.05);
     background: rgba(36, 14, 58, 0.78);
   }
 </style>
-<button id="audioBtn" type="button" aria-label="Toggle music" title="Click for music">♪</button>
+<div class="controls">
+  <button id="pickBtn" class="ctrl-btn" type="button" title="Choose your own audio file">Pick MP3</button>
+  <button id="audioBtn" class="ctrl-btn" type="button" aria-label="Toggle music" title="Play or pause music">♪</button>
+</div>
+<input id="audioFile" type="file" accept="audio/*" hidden />
+<audio id="bgm" src="./music.mp3" loop preload="auto"></audio>
 <canvas width="1080" height="1920" aria-label="A rose made of 143 ways to say I love you."></canvas>
 <script>
 // ---- languages.js (phrase, localized "arch") ----
@@ -193,110 +203,26 @@ const languages = [
 ];
 </script>
 <script>
-// ---- music.js (Web Audio ambient music-box + warm pad) ----
+// ---- music.js (your own <audio> file + local file picker) ----
 const music = (() => {
-  let ctx = null, master = null, timer = null, playing = false, step = 0;
-  const notes = [
-    349.23, 440.00, 523.25, 659.25, 523.25, 440.00,
-    329.63, 392.00, 493.88, 587.33, 493.88, 392.00,
-    293.66, 349.23, 440.00, 659.25, 440.00, 349.23,
-    261.63, 329.63, 392.00, 493.88, 587.33, 392.00,
-  ];
-  const chords = [
-    [174.61, 261.63, 329.63],
-    [164.81, 246.94, 293.66],
-    [146.83, 220.00, 329.63],
-    [130.81, 196.00, 246.94],
-  ];
-
-  function pluck(freq, time, dur = 2.6, gainPeak = 0.08) {
-    const osc = ctx.createOscillator();
-    const over = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = "sine";
-    over.type = "triangle";
-    osc.frequency.setValueAtTime(freq, time);
-    over.frequency.setValueAtTime(freq * 2, time);
-
-    const overGain = ctx.createGain();
-    overGain.gain.setValueAtTime(0.16, time);
-
-    g.gain.setValueAtTime(0.0001, time);
-    g.gain.exponentialRampToValueAtTime(gainPeak, time + 0.025);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-
-    osc.connect(g);
-    over.connect(overGain).connect(g);
-    g.connect(master);
-
-    osc.start(time);
-    over.start(time);
-    osc.stop(time + dur + 0.05);
-    over.stop(time + dur + 0.05);
-  }
-
-  function pad(freqs, time, dur = 4.6) {
-    for (const f of freqs) {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(f, time);
-      g.gain.setValueAtTime(0.0001, time);
-      g.gain.linearRampToValueAtTime(0.032, time + 1.1);
-      g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-      osc.connect(g).connect(master);
-      osc.start(time);
-      osc.stop(time + dur + 0.08);
-    }
-  }
-
-  function init() {
-    if (ctx) return;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    ctx = new AudioCtx();
-    master = ctx.createGain();
-    master.gain.value = 0.55;
-
-    const delay = ctx.createDelay(1.0);
-    delay.delayTime.value = 0.36;
-    const fb = ctx.createGain();
-    fb.gain.value = 0.32;
-    const filter = ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.value = 2100;
-
-    master.connect(ctx.destination);
-    master.connect(delay);
-    delay.connect(filter);
-    filter.connect(fb);
-    fb.connect(delay);
-    filter.connect(ctx.destination);
-  }
-
-  function tick() {
-    if (!playing || !ctx) return;
-    const now = ctx.currentTime + 0.04;
-    if (step % 6 === 0) {
-      pad(chords[(step / 6) % chords.length], now, 4.9);
-    }
-    pluck(notes[step % notes.length], now, 2.7, 0.075);
-    step++;
-  }
+  const audio = document.getElementById("bgm");
+  const fileInput = document.getElementById("audioFile");
+  const pickBtn = document.getElementById("pickBtn");
+  let playing = false;
 
   async function start() {
-    init();
-    if (ctx.state === "suspended") await ctx.resume();
-    if (playing) return;
-    playing = true;
-    tick();
-    timer = setInterval(tick, 720);
-    updateBtn();
+    if (!audio || playing) return;
+    try {
+      await audio.play();
+      playing = true;
+      updateBtn();
+    } catch (_) {}
   }
 
   function stop() {
+    if (!audio) return;
+    audio.pause();
     playing = false;
-    clearInterval(timer);
-    timer = null;
     updateBtn();
   }
 
@@ -309,8 +235,27 @@ const music = (() => {
     const btn = document.getElementById("audioBtn");
     if (!btn) return;
     btn.textContent = playing ? "♪" : "✕";
-    btn.title = playing ? "Mute music" : "Play music";
+    btn.title = playing ? "Pause music" : "Play music";
   }
+
+  pickBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    fileInput?.click();
+  });
+
+  fileInput?.addEventListener("change", () => {
+    const file = fileInput.files?.[0];
+    if (!file || !audio) return;
+    if (audio.dataset.blobUrl) URL.revokeObjectURL(audio.dataset.blobUrl);
+    const url = URL.createObjectURL(file);
+    audio.dataset.blobUrl = url;
+    audio.src = url;
+    playing = false;
+    start();
+  });
+
+  audio?.addEventListener("play", () => { playing = true; updateBtn(); });
+  audio?.addEventListener("pause", () => { playing = false; updateBtn(); });
 
   return { start, stop, toggle, updateBtn };
 })();
@@ -465,7 +410,8 @@ void main(){
    lum*=1.-.21*(1.-S(0.,9.,i));
    lum*=1.+.77*(1.-close)*pow(1.-v,1.8);
  } else if(isLeaf){
-   lum*=1.+.45*leafClose*(.4+leafRim)+.32*sparkle*leafClose;
+   // Mirror the rose's word-glint and close-up highlight on the leaves
+   lum*=1.+.52*leafClose*(.4+leafRim)+.36*sparkle*leafClose;
  }
  if(i==21.&&id==132.&&row==33.){
   tint=mix(tint,vec3(1.,.88,.62),petalClose);
@@ -475,7 +421,7 @@ void main(){
  if(i==21.&&id==118.)lum=mix(lum,1.02,petalClose);
  if(green)lum*=1.25;
  float brightness=1.-close;
- vec3 color=tint*(ink*lum + fine*brightness*lum*.80 + fine*leafClose*lum*.55)*smoothstep(-.7,1.56,t);
+ vec3 color=tint*(ink*lum + fine*brightness*lum*.80 + fine*(isLeaf?1.:brightness)*lum*.60)*smoothstep(-.7,1.56,t);
  outColor=vec4(color, .47*close+.27);
 }
 `;
